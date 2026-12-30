@@ -5,7 +5,7 @@
  * Whatever's locked is worked round, and always joined up to what's new. The promise is that every
  * room can be reached from the way in, unless the game master has walled one in, or put lava round it.
  */
-import { cellsOf, SOLID, withRooms, type Level } from '../dungeon';
+import { cellsOf, groundCode, SOLID, withRooms, type Level } from '../dungeon';
 import { isWalkable, stepsFrom } from '../paths';
 import { joinOf } from '../pins';
 import { gridOf } from '../topology/grid';
@@ -24,7 +24,7 @@ import { settingsOf, type Layout, type Preset, type Settings } from './settings'
 import { makeWayIn } from './wayIn';
 import { flood, makeRoom, workOn, type Work } from './work';
 
-const LAYOUTS: Record<Layout, (work: Work, twisty: Float32Array) => void> = { rooms, packed, caverns, maze, open };
+const LAYOUTS: Record<Layout, (work: Work, twisty: Float32Array, preset: Preset) => void> = { rooms, packed, caverns, maze, open };
 /** The layouts whose rooms have walls round them. */
 const BUILT: ReadonlySet<Layout> = new Set(['rooms', 'packed', 'maze']);
 
@@ -56,7 +56,7 @@ export function generate(level: Level, { preset, settings = {}, seed, arrive }: 
   const work = workOn(level, settingsOf(preset, settings), mulberry32(seed), { area: area && wholeRooms(level, area), blank: true, built: BUILT.has(preset.layout) });
   if (work.cells.length === 0) return level;
   const twisty = hills(work.grid, work.random, 1);
-  LAYOUTS[preset.layout](work, twisty);
+  LAYOUTS[preset.layout](work, twisty, preset);
   // Somewhere to number, even in the smallest corner, and always one for one that's gone.
   if (work.made.length === 0 && work.kept.length < Math.max(1, level.rooms.length)) {
     const first = work.cells.find((cell) => work.ground[cell] !== SOLID) ?? work.cells[0];
@@ -116,11 +116,12 @@ export function rerollOnly(level: Level, { preset, settings = {}, seed }: Making
   return finished(level, work, {});
 }
 
-/** Doors and ground, and then planks to anywhere they've cut off. */
+/** Doors and ground, and then something to cross on to anywhere they've cut off. */
 function furnish(work: Work, preset: Preset, twisty: Float32Array): void {
+  if (preset.crossing) work.crossing = groundCode(preset.crossing);
   hangDoors(work, preset);
-  layGround(work, preset.features);
-  joinUp(work, twisty);
+  layGround(work, preset);
+  joinUp(work, twisty, 1, true);
 }
 
 const finished = (level: Level, { ground, edges, roomAt, wayIn }: Work, rest: Partial<Level>): Level => ({ ...level, ground, edges, roomAt, wayIn, ...rest });

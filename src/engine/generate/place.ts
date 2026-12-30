@@ -146,3 +146,27 @@ export function linkRooms(work: Work, rooms: readonly Placed[], twisty: Float32A
     if (way) dig(work, way, settings.passage);
   }
 }
+
+/** Passages that go nowhere, dug out from the others and given up on. */
+export function digEnds(work: Work): void {
+  const { grid, random, settings, cells, ground, roomAt, free } = work;
+  const passages = cells.filter((cell) => ground[cell] !== SOLID && roomAt[cell] === 0);
+  if (passages.length === 0) return;
+  /** Whether a cell's rock, with nothing open beside it but where it was come from. */
+  const isRock = (cell: number, from: readonly number[]) =>
+    cell >= 0 && free[cell] === 1 && ground[cell] === SOLID && !isAtRim(grid, cell) && around(grid, cell).every((beside) => ground[beside] === SOLID || from.includes(beside));
+  for (let tries = Math.round((settings.ends / 100) * (cells.length / 22)); tries > 0; tries--) {
+    let cell = passages[randomInt(random, passages.length)];
+    let side = randomInt(random, grid.sides);
+    const way = [cell];
+    for (let long = 2 + randomInt(random, 6); long > 0; long--) {
+      if (random() < settings.winding / 400) side = (side + (random() < 0.5 ? 1 : grid.sides - 1)) % grid.sides;
+      const next = grid.across(cell, side);
+      // The first is beside the passage it leaves, as well as the cell it leaves from.
+      if (!isRock(next, way.length === 1 ? [cell, ...around(grid, cell)] : way)) break;
+      way.push((cell = next));
+    }
+    if (way.length < 3) continue;
+    for (const each of dig(work, way)) passages.push(each);
+  }
+}

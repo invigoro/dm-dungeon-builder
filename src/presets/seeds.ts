@@ -1,10 +1,11 @@
-/** For tests: a preset tried over many seeds. Each has a file of its own, so that they run side by side. */
+/** For tests: a preset tried over many seeds, bare and filled. Each has a file of its own, so that they run side by side. */
 import { expect, it } from 'vitest';
 import { newLevel } from '../engine/dungeon';
 import { wrongWith } from '../engine/generate/check';
 import { generate } from '../engine/generate/generate';
 import type { Preset } from '../engine/generate/settings';
 import { GRID_KINDS } from '../engine/topology/topology';
+import { tryFilling } from './filled';
 
 const SEEDS = 1000;
 
@@ -19,4 +20,5 @@ export function trySeeds(preset: Preset): void {
     }
     expect(wrong.slice(0, 5)).toEqual([]);
   });
+  tryFilling(preset);
 }

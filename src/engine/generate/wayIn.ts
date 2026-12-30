@@ -3,7 +3,7 @@ import { edgeCode, SOLID, type Edge } from '../dungeon';
 import { isWalkable } from '../paths';
 import { randomInt, shuffled } from '../../kit/rng';
 import { dig, digging, findWay, turning } from './dig';
-import { around, isAtRim, WALL, type Work } from './work';
+import { apart, around, isAtRim, WALL, type Work } from './work';
 
 /**
  * Gives a level a way in, unless it has one that was kept: from the edge of the map, somewhere inside, or
@@ -18,17 +18,20 @@ export function makeWayIn(work: Work, how: 'edge' | 'inside' | ((cell: number) =
 
 /** Digs in from the edge of the map to the nearest place that isn't a room, or to a room if it must. */
 function fromEdge(work: Work, gate: Edge | undefined, twisty: Float32Array): number | null {
-  const { grid, random, free, ground, roomAt, edges, cells, built } = work;
+  const { grid, random, free, ground, roomAt, edges, cells, built, front } = work;
   const rim = cells.filter((cell) => isAtRim(grid, cell) && (ground[cell] === SOLID || isWalkable(ground[cell])));
   const isPlace = (cell: number) => free[cell] === 1 && isWalkable(ground[cell]);
   if (rim.length === 0 || !cells.some(isPlace)) return null;
-  // A maze can come right to the edge, and then it's only a gap in it.
+  /** Those nearest the front of the place, if it has one, or any. */
+  const starts = front >= 0 ? [...rim].sort((one, other) => apart(grid, front, one) - apart(grid, front, other)) : shuffled(rim, random);
+  // A maze can come right to the edge, and then it's only a gap in it. So can a town.
   const already = rim.filter(isPlace);
-  if (already.length > 0) return already[randomInt(random, already.length)];
+  if (already.length > 0) return front >= 0 ? starts.find(isPlace)! : already[randomInt(random, already.length)];
 
   const cost = digging(work, twisty);
-  for (const from of shuffled(rim, random).slice(0, 4)) {
-    for (const wanted of [(cell: number) => roomAt[cell] === 0, () => true]) {
+  for (const from of starts.slice(0, 4)) {
+    // What has a front has a way in there, whatever's behind it.
+    for (const wanted of front >= 0 ? [() => true] : [(cell: number) => roomAt[cell] === 0, () => true]) {
       const way = findWay(work, {
         from: [from],
         to: (cell) => isPlace(cell) && wanted(cell),

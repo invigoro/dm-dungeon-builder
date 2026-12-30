@@ -1,0 +1,60 @@
+import type { Contents } from '../../engine/stock/contents';
+import { alsoDoing, BUILT_CACHES, BUILT_CHALLENGES, BUILT_SIGHTS, BUILT_TRAPS, CHALLENGES, CHARACTERS, COINS, FINDS, INSCRIPTIONS, ROOM_SIGHTS, VALUABLES, WILD_CACHES, WILD_SIGHTS, WILD_TRAPS } from './common';
+
+export const city: Contents = {
+  settings: { traps: 35, others: 60 },
+  traps: [
+    ...BUILT_TRAPS.filter(({ title }) => /rug|Poisoned lock|Alarm|Darts/.test(title)),
+    ...WILD_TRAPS.filter(({ title }) => title !== 'Snare'),
+    { title: 'A wall that’s waiting to go', icon: 'broken-wall', passage: 'too', noticed: 'The house front leans out over the street, and there’s fresh mortar dust below it ({Perception}).', setOff: 'Shouting, running, or shutting a door too hard.', does: 'The whole front comes down in one piece: {damage} bludgeoning damage to anyone under it, or half on a {Dexterity save}. Standing where a window lands works too.', disarmed: 'Bring it down from a distance, with a rope round a window frame ({Athletics}).' },
+    { title: 'Cellar with no floor over it', icon: 'hole', passage: 'too', noticed: 'The paving’s newer in one place, and it’s only painted canvas ({Investigation}).', setOff: 'Walking down the middle of the street.', does: 'Into somebody’s cellar: {damage} damage from the fall, or half on a {Dexterity save}. Somebody’s been keeping dogs down there.', disarmed: 'Keep to the doorsteps, or pull the canvas away.' },
+    { title: 'The last watchman’s bow', icon: 'crossbow', passage: 'too', noticed: 'There’s a slit in the shutter overhead, and an old bolt in the door opposite ({Perception}).', setOff: 'Passing it after dark, or with a light.', does: 'A string’s been left tight for someone: {attack}, {damage} piercing damage. A bell tinkles in the house.', disarmed: 'Go in by the back, and take the bolt out ({thieves’ tools}).' },
+    { title: 'Somebody’s front door', icon: 'closed-doors', rooms: 'house|villa|shop|tavern|inn', noticed: 'It’s the only door in the street with its paint kept up ({Insight}).', setOff: 'Opening it without knocking.', does: 'A bucket of quicklime tips from the lintel: {damage} damage, or half on a {Dexterity save}, and it blinds for a minute anyone who looked up.', disarmed: 'Knock. It’s on a hook that can be lifted off from the letter flap ({thieves’ tools}).' },
+  ],
+  challenges: [
+    ...CHALLENGES,
+    ...BUILT_CHALLENGES.filter(({ title }) => /stair|guard/.test(title)),
+    { title: 'Barricade', icon: 'barricade', stands: 'Carts, beds, a harpsichord and a statue have been piled across the street, from wall to wall. There are spears pushed through it, pointing the other way.', ways: [{ how: 'Climb over, minding the spears', by: 'Athletics' }, { how: 'Go through the houses, by the holes in their walls', by: 'Survival', is: 'easy' }, { how: 'Pull out the one chair that lets it all down', by: 'Investigation' }] },
+    { title: 'The rooftops', icon: 'house', stands: 'The street’s blocked, but the roofs aren’t. It’s six feet from this gutter to the next, and the tiles are a hundred years old.', ways: [{ how: 'Run, and don’t look down', by: 'Acrobatics' }, { how: 'Lay a door across for a bridge', by: 'Athletics', is: 'easy' }, { how: 'Test each roof first with a thrown stone', by: 'Investigation' }] },
+    { title: 'Dogs that were pets once', icon: 'sniffing-dog', stands: 'Nine dogs of nine kinds stand in the road. Two still have collars. They aren’t growling, which is worse.', ways: [{ how: 'Say “sit”, as if you’d every right to', by: 'Animal Handling' }, { how: 'Throw them your rations, all of them', by: 'Animal Handling', is: 'easy' }, { how: 'Walk by without showing that you mind', by: 'Constitution' }] },
+    { title: 'A curfew', icon: 'ringing-bell', stands: 'A handbell’s ringing, two streets off, and coming this way. In every window that still has a curtain, the curtain twitches.', ways: [{ how: 'Get indoors, and hold your breath', by: 'Stealth' }, { how: 'Call out that all’s well, in the old words', by: 'History' }, { how: 'Get to the ringer before the bell stops', by: 'Athletics', is: 'hard' }] },
+  ],
+  features: [
+    ...ROOM_SIGHTS,
+    ...BUILT_SIGHTS,
+    ...WILD_SIGHTS.filter(({ title }) => /campfire|Bones/.test(title)),
+    { title: 'Everybody’s dinner', icon: 'table', rooms: 'house|villa|tavern|inn|mess', weight: 2, readAloud: 'The table’s laid for six. There’s dust on the plates, and under the dust there’s dinner. The chairs have been pushed back, all but one.', notes: 'They got up together, and went out by the front door. Whoever was in the last chair hadn’t wanted to go, and there are fingernail marks in the wood.' },
+    { title: 'The bell that still rings', icon: 'ringing-bell', rooms: 'clock|tower|temple|hall|square', readAloud: 'High up, a bell strikes. It gets the hour right.', notes: 'Somebody winds the clock. There’s a path worn through the weeds to its door, one person wide.' },
+    { title: 'Washing on a line', icon: 'clothesline', readAloud: 'Washing hangs across the street from window to window. It’s in rags, and grey. One shirt’s white, and dripping.' },
+    { title: 'Names on the wall', icon: 'scroll-unfurled', rooms: 'square|forum|gate|temple|hall|court', readAloud: 'Names have been painted on the wall in columns, hundreds and hundreds of them. Beside most there’s a tick.', notes: 'It’s everyone who lived here. The ticks are those who left. Those without one never got as far as the gate ({Investigation}).' },
+    { title: 'A tree through the floor', icon: 'tree-roots', rooms: 'house|villa|garden|library|court', readAloud: 'A tree’s come up through the floor and gone out by the roof. A rocking chair’s been lifted into its branches, and is still level.', notes: 'It’s an apple, and in fruit. Those who live round here won’t eat them.' },
+    { title: 'Shop, still open', icon: 'shop', rooms: 'shop|market|baker|butcher|apothecary|counting', readAloud: 'The shelves are full, and swept. There’s a brass bell on the counter, and a card that says “Back shortly”.', notes: 'If anything’s taken without leaving money, the bell rings. Nothing comes of it today.' },
+    { title: 'Children’s game', icon: 'chalk-outline-murder', readAloud: 'Squares have been chalked on the paving, for hopping. The chalk’s fresh, and the stone lies on the number seven.' },
+    { title: 'A statue, pulled down', icon: 'stone-bust', rooms: 'square|forum|founder|garden|palace|parade', readAloud: 'A bronze figure lies on its face, with ropes still round its neck. The plinth says “Beloved” and then a name that’s been filed away.', notes: 'It was hollow, and there’s a bed inside it, and a candle end ({Perception}).' },
+    { title: 'The dry fountain', icon: 'fountain', rooms: 'fountain|square|garden|bath', readAloud: 'Stone fish gape round an empty basin. It’s full of coins, right to the brim, and not one has been touched.', notes: 'Every one’s been cut in half. The other halves were taken along by those who left, to bring them home again. A whole coin added here is said to be lucky.' },
+  ],
+  characters: [
+    ...CHARACTERS,
+    { title: 'The last mayor', icon: 'medal', readAloud: 'An old woman in a chain of office is sweeping the steps. “If it’s about the drains,” she says, “it’s on the list.”', notes: 'She stayed when all the others went, because somebody should. She knows where everything is, and what comes out at night, and has minutes of every meeting.' },
+    { title: 'A cartographer, up a lamp post', icon: 'treasure-map', readAloud: 'Somebody’s sitting on the arm of a street lamp, drawing. “Stay on the left,” they call down. “Your left. The right-hand side isn’t always there.”', notes: 'They’ve mapped the city four times, and got four different maps. They’ll sell the one that’s right on this day of the week.' },
+    { title: 'Two who came back', icon: 'person', readAloud: 'A couple are dragging a bed out of a doorway. They stop, and stand in front of it, as though that would hide it.', notes: 'It was their grandparents’ house. They’ve found something under the floor that they shouldn’t have, and they’ve heard it moving since.' },
+  ],
+  inscriptions: [
+    ...INSCRIPTIONS,
+    { title: 'On the gate, inside', icon: 'castle-ruins', words: 'If you are reading this, you are going the right way. Do not go back for anything.' },
+    { title: 'Under the founder’s feet', icon: 'stone-block', words: 'I have made a city that will not fall.', notes: 'It didn’t. It was left. Someone’s written the date underneath.' },
+    { title: 'On a front door', icon: 'closed-doors', words: 'Gone to my sister’s. Key under the pot. Please feed the cat.', notes: 'The key’s there. The bowl’s full, and it’s today’s milk.' },
+  ],
+  caches: [
+    ...BUILT_CACHES,
+    ...WILD_CACHES.filter(({ title }) => /Buried/.test(title)),
+    { title: 'Packed, and left behind', icon: 'knapsack', weight: 2, kept: 'In a trunk by the front door, roped up, with a label on it. Whoever it was only got as far as the hall.' },
+    { title: 'Under the hearthstone', icon: 'fireplace', rooms: 'house|tavern|inn|villa|baker', kept: 'Where everybody’s grandmother kept it. It takes two to lift ({Athletics}).' },
+    { title: 'The looters’ cart', icon: 'hand-truck', kept: 'Loaded, covered and hidden in an alley. They’ll be back for it, and soon.' },
+    { title: 'In the counting house wall', icon: 'locked-box', rooms: 'counting|guild|town hall|court|merchant', kept: 'An iron door behind the panelling, with three keyholes. Two of the locks have been picked already ({thieves’ tools} for the third).' },
+  ],
+  finds: [...FINDS, 'A door key, with a street and a number on it', 'A child’s kite, folded', 'A tavern’s slate, with debts on it', 'A cat’s collar', 'A bill for a play that never opened', 'A brass doorknob', 'A jar of plums, still good', 'A street sign', 'A wedding cake, gone to stone', 'A rent book', 'A ticket for the last coach'],
+  valuables: [...VALUABLES, ['The keys of the city, in silver', 40, 500], ['A mayor’s chain', 100, 1500], ['A clock with a dancing couple on it', 60, 1000], ['A bronze head, larger than life', 80, 1600]],
+  coins: [...COINS, 'Halves of coins, and a few that are whole', 'Coins from a city that isn’t on maps now'],
+  doing: alsoDoing({ people: { any: ['Pulling the lead off a roof', 'Living here, and wondering what the party wants in their street'], several: ['Loading a cart with somebody else’s furniture', 'Holding a market, by torchlight, for those who don’t want to be seen at one'] }, undead: { any: ['Going to work', 'Queueing outside a shop that’s shut'], several: ['Sitting round a dinner table, and passing the salt'] }, beast: { any: ['Asleep on what used to be somebody’s best bed'], several: ['Trotting down the middle of the street, as if they owned it'] }, monster: { any: ['Looking in at the windows, one after another'] } }),
+};

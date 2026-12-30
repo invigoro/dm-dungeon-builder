@@ -4,6 +4,12 @@ import type { Edge, Ground } from '../dungeon';
 /** The five ways of laying a level out. Every preset is one of them, with settings. */
 export type Layout = 'rooms' | 'packed' | 'caverns' | 'maze' | 'open';
 
+/**
+ * What packed rooms are the shape of, when it isn't a building with a courtyard: a temple with two sides that match, a ship's hull,
+ * a round tower, or a town on a quay with ships at its piers.
+ */
+export type Plan = 'matching' | 'hull' | 'round' | 'quay';
+
 interface Knob {
   name: string;
   /** What its least and its most mean, in a word or two. */
@@ -31,6 +37,8 @@ export const KNOBS = {
   winding: { name: 'Passages', low: 'straight', high: 'winding', min: 0, max: 100, layouts: ['rooms', 'maze', 'caverns', 'open'] },
   doors: { name: 'Doors', low: 'none', high: 'everywhere', min: 0, max: 100, layouts: ['rooms', 'packed', 'maze'] },
   secret: { name: 'Secret doors', low: 'none', high: 'many', min: 0, max: 100, layouts: ['rooms', 'packed', 'maze'] },
+  ends: { name: 'Dead ends', low: 'none', high: 'many', min: 0, max: 100, layouts: ['rooms'] },
+  fallen: { name: 'Fallen walls', low: 'none', high: 'many', min: 0, max: 100, layouts: ['packed'] },
 } as const satisfies Record<string, Knob>;
 
 export type KnobName = keyof typeof KNOBS;
@@ -53,8 +61,8 @@ export function readSettings(data: unknown): Partial<Settings> {
 /** Ground that's laid over the floor once a level's dug out. */
 export interface Feature {
   ground: Ground;
-  /** Pools lie in rooms, a river runs from one side to the other, and patches are scattered about. */
-  how: 'pools' | 'river' | 'patches';
+  /** Pools lie in rooms, a river runs from one side to the other, patches are scattered about, and channels run down the middle of wide passages. */
+  how: 'pools' | 'river' | 'patches' | 'channels';
   /** How much of it there is, from 0 to 1, when the setting for it is half way up. */
   amount: number;
   /** What's in the middle of a large pool. */
@@ -68,14 +76,14 @@ export interface Purpose {
   weight?: number;
   /** Only for the level's smaller rooms, or its larger ones. */
   size?: 'small' | 'large';
-  /** Only for the first room from the way in, the one farthest from it, or a courtyard with windows on to it. */
-  place?: 'first' | 'last' | 'court';
+  /** Only for the first room from the way in, the one farthest from it, a courtyard with windows on to it, or somewhere that's all planks, as a ship at a pier is. */
+  place?: 'first' | 'last' | 'court' | 'deck';
   /** Only for rooms with a good deal of this in them. */
   ground?: Ground;
 }
 
 /** What solid cells look like on the map. */
-export type Solid = 'rock' | 'earth' | 'grass' | 'stone' | 'trees';
+export type Solid = 'rock' | 'earth' | 'grass' | 'stone' | 'trees' | 'sea' | 'cinders';
 
 /** A kind of place: data alone, so that adding one needs no new code. */
 export interface Preset {
@@ -86,7 +94,13 @@ export interface Preset {
   /** Its picture, by its name in the picker. */
   icon: string;
   layout: Layout;
+  /** What packed rooms are the shape of. */
+  plan?: Plan;
   solid: Solid;
+  /** What the floor's made of, if it isn't plain. */
+  floor?: Ground;
+  /** What there is to cross on where the way's cut by something. Planks, unless it says. */
+  crossing?: Ground;
   settings: Settings;
   /** Whether the way in comes from the edge of the map, or is somewhere inside, as stairs are. */
   wayIn: 'edge' | 'inside';

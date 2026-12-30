@@ -3,6 +3,7 @@
  * other rules have it, to swap for what the new ones call it, or to replace where they've nothing like it.
  */
 import type { Dungeon, Level, Rules } from '../dungeon';
+import { howMany } from '../loot/dice';
 import { insteadOf, rarityOf, worthOf } from '../loot/loot';
 import type { LootTable } from '../loot/tables';
 import { detailsOf, HARDNESS, longest, MOST_ROWS, type Creature, type Item, type Pin } from '../pins';
@@ -67,13 +68,16 @@ interface Old<Row, Thing> {
   next: Row | null;
 }
 
+/** Whether there's more than one of some creatures. "Sahuagin" is one or many, so that's told from the number. */
+const isSeveral = (was: Monster, { count, name }: Creature) => (was.plural === was.name ? (howMany(count) ?? 1) > 1 : name.trim().toLowerCase() === was.plural.toLowerCase());
+
 /** A creature that goes by the same name in both is as dangerous in both, so there's nothing about it to change. */
 function oldCreature(creature: Creature, { now, others }: Changing): Old<Creature, Monster> | null {
   const was = now.monster(creature.name) ? null : first(others, (old) => old.monster(creature.name));
   if (!was) return null;
   const called = now.instead(creature.name);
   const is = called === null ? null : now.monster(called);
-  return { key: `creature ${was.name}`, was, is, next: called !== null && is ? { ...creature, name: asTyped(called, creature.name) } : null };
+  return { key: `creature ${was.name}`, was, is, next: is ? { ...creature, name: asTyped(isSeveral(was, creature) ? is.plural : is.name, creature.name) } : null };
 }
 
 /** An item may be rarer in one than in the other, and so worth more. */
@@ -234,8 +238,7 @@ export function replace(dungeon: Dungeon, keys: ReadonlySet<string>, replacing: 
       const found = was && another(was, place(level));
       if (!found) return creature;
       instead.push(found);
-      const several = was.plural !== was.name && creature.name.trim().toLowerCase() === was.plural.toLowerCase();
-      return { ...creature, name: asTyped(several ? found.plural : found.name, creature.name) };
+      return { ...creature, name: asTyped(isSeveral(was, creature) ? found.plural : found.name, creature.name) };
     });
     return instead.length === 0 ? pin : { ...withCreatures(pin, next), icon: icon(instead) };
   }

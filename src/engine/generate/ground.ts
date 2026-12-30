@@ -1,19 +1,23 @@
 /** Laying water, rubble and the like over the floor, without cutting anywhere off. */
 import { groundCode, NONE, SOLID } from '../dungeon';
-import { isWalkable } from '../paths';
+import { isShut, isWalkable } from '../paths';
 import { randomInt, shuffled } from '../../kit/rng';
 import { areasOf, findWay } from './dig';
 import { hills } from './noise';
-import type { Feature } from './settings';
-import { apart, around, eachEdge, flood, FLOOR, isAtRim, type Work } from './work';
+import type { Preset } from './settings';
+import { apart, around, eachEdge, flood, FLOOR, isAtRim, PLANKS, type Work } from './work';
 
 /** Where the players will be standing: the way in, and wherever a way comes out. */
 const standing = ({ wayIn, before }: Work) => new Set([wayIn, ...before.pins.filter((pin) => pin.kind === 'way').map((pin) => pin.cell)]);
 
 /** Puts down each of a preset's features, on whatever's free. */
-export function layGround(work: Work, features: readonly Feature[]): void {
-  const { grid, settings, random, cells, ground, roomAt } = work;
-  for (const cell of cells) if (ground[cell] !== SOLID) ground[cell] = FLOOR;
+export function layGround(work: Work, { features, floor, plan }: Pick<Preset, 'features' | 'floor' | 'plan'>): void {
+  const { grid, settings, random, cells, ground, roomAt, before, whole } = work;
+  const plain = floor ? groundCode(floor) : FLOOR;
+  // Piers and ships are part of how a waterfront's laid out, so their planks stay down.
+  const isDeck = (cell: number) => plan === 'quay' && (ground[cell] === PLANKS || (!whole && before.ground[cell] === PLANKS));
+  const decks = new Set(cells.filter((cell) => ground[cell] !== SOLID && isDeck(cell)));
+  for (const cell of cells) if (ground[cell] !== SOLID) ground[cell] = decks.has(cell) ? PLANKS : plain;
   const much = settings.rough / 50;
   if (much === 0) return;
 
@@ -27,7 +31,7 @@ export function layGround(work: Work, features: readonly Feature[]): void {
   const left = new Map<number, number>();
   for (const room of roomAt) if (room !== 0) left.set(room, (left.get(room) ?? 0) + 0.5);
   const put = (cell: number, code: number, doorways = false) => {
-    if (cell < 0 || !work.free[cell] || ground[cell] === SOLID || (!doorways && clear.has(cell)) || stood.has(cell)) return;
+    if (cell < 0 || !work.free[cell] || ground[cell] === SOLID || (!doorways && clear.has(cell)) || stood.has(cell) || decks.has(cell)) return;
     if (!isWalkable(code)) {
       const spare = left.get(roomAt[cell]) ?? Infinity;
       if (spare < 1) return;
@@ -54,9 +58,22 @@ export function layGround(work: Work, features: readonly Feature[]): void {
         const pooled = new Set(cells.filter((cell) => ground[cell] === code));
         for (const cell of pooled) if (around(grid, cell).every((beside) => pooled.has(beside))) put(cell, groundCode(heart));
       }
+    } else if (how === 'channels') {
+      const height = hills(grid, random, 2);
+      // Under the doors as well, so that it runs on.
+      for (const cell of cells) if (roomAt[cell] === 0 && height[cell] < amount * much && isMiddle(work, cell)) put(cell, code, true);
     } else if (random() < amount * much) river(work, code, put);
   }
   bridge(work);
+}
+
+/** Whether a passage's floor goes on all round a cell, with somewhere to walk on either side of it. */
+function isMiddle({ grid, ground, edges }: Work, cell: number): boolean {
+  for (let side = 0; side < grid.sides; side++) {
+    const beside = grid.across(cell, side);
+    if (beside < 0 || ground[beside] === SOLID || isShut(edges[grid.edge(cell, side)])) return false;
+  }
+  return true;
 }
 
 /** Runs from one side of the level to another. Where it meets rock it goes under it. */

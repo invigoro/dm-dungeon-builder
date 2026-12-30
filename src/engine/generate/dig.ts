@@ -2,7 +2,7 @@
 import { SOLID } from '../dungeon';
 import { isShut, isWalkable } from '../paths';
 import { createHeap } from './heap';
-import { apart, around, flood, FLOOR, openUp, PLANKS, wallOff, type Work } from './work';
+import { apart, around, flood, FLOOR, openUp, wallOff, type Work } from './work';
 
 export interface Trip {
   from: readonly number[];
@@ -90,11 +90,11 @@ function brush({ grid }: Work, cell: number, width: number): number[] {
  * walls. Gives the cells it dug.
  */
 export function dig(work: Work, way: readonly number[], width = 1): number[] {
-  const { grid, free, ground, roomAt } = work;
+  const { grid, free, ground, roomAt, crossing } = work;
   const dug: number[] = [];
   const open = (cell: number) => {
     if (!free[cell] || isWalkable(ground[cell])) return;
-    ground[cell] = ground[cell] === SOLID ? FLOOR : PLANKS;
+    ground[cell] = ground[cell] === SOLID ? FLOOR : crossing;
     dug.push(cell);
   };
   for (const cell of way) {
@@ -171,8 +171,9 @@ export function areasOf(work: Work): { areas: number[][]; areaAt: Int32Array } {
  * Joins every area to the rest: through a wall where they touch, by digging where they don't, and
  * over planks where something's in the way. Rock that's being kept is cut through only when there's no
  * other way. A wall between two rooms that are both kept never is, nor is lava the game master put there.
+ * `over` is for a level that was joined up until its ground was laid: it's crossed there, and no rock is dug.
  */
-export function joinUp(work: Work, twisty: Float32Array, width = 1): void {
+export function joinUp(work: Work, twisty: Float32Array, width = 1, over = false): void {
   wallOff(work);
   const { areas, areaAt } = areasOf(work);
   const enter = digging(work, twisty);
@@ -183,7 +184,8 @@ export function joinUp(work: Work, twisty: Float32Array, width = 1): void {
     for (const each of waiting) if (from < 0 || areas[each].length < areas[from].length) from = each;
     waiting.delete(from);
     const trip = { from: areas[from], to: (cell: number) => areaAt[cell] >= 0 && areaAt[cell] !== from, enter, turn: turning(work) };
-    const way = findWay(work, trip) ?? findWay(work, { ...trip, through: true });
+    const onFoot = { ...trip, enter: (cell: number) => (work.ground[cell] === SOLID ? Infinity : enter(cell)) };
+    const way = (over ? findWay(work, onFoot) : null) ?? findWay(work, trip) ?? findWay(work, { ...trip, through: true });
     if (!way) continue;
     const into = areaAt[way.at(-1)!];
     for (const cell of [...areas[from], ...dig(work, way, width)]) {

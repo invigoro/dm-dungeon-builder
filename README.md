@@ -13,9 +13,10 @@ order.
 
 ## Using it
 
-- **Start a dungeon** from the home page, with squares or hexes, up to 100 by 100. It can be a
-  dungeon, castle, cave, labyrinth or forest, with every room numbered and named, or empty to draw
-  yourself.
+- **Start a dungeon** from the home page, with squares or hexes, up to 100 by 100, and every room
+  numbered and named. There are fifteen kinds of place: a dungeon, castle, cave, labyrinth, forest,
+  temple, crypt, abandoned city, sewers, mine, docks, ship, wizard's tower, volcano and underworld. Or
+  start with an empty level, and draw it yourself.
 - **Fill it** for a party of any size and level, in one click: encounters, traps, things in the way,
   people, sights and loot, to suit each room. The room furthest in has a hard fight and the best loot.
   Settings say how much there is of each, and how dangerous it is.

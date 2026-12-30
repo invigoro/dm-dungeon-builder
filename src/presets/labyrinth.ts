@@ -9,7 +9,7 @@ export const labyrinth: Preset = {
   layout: 'maze',
   solid: 'stone',
   material: 'marble',
-  settings: { crowded: 35, loops: 35, rough: 15, smallest: 3, largest: 7, odd: 0, wide: 50, passage: 1, winding: 80, doors: 60, secret: 25 },
+  settings: { crowded: 35, loops: 35, rough: 15, smallest: 3, largest: 7, odd: 0, wide: 50, passage: 1, winding: 80, doors: 60, secret: 25, ends: 0, fallen: 0 },
   wayIn: 'edge',
   doors: { door: 6, 'locked-door': 2, portcullis: 3, archway: 4 },
   features: [

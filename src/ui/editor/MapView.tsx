@@ -329,6 +329,8 @@ function Textures() {
       {texture('grass', 44, 'M8 14l-2 -6M8 14l2 -6M30 34l-2 -6M30 34l2 -6M32 10l-1 -4M32 10l2 -4M10 38l-1 -4M10 38l2 -4', 'solid')}
       {texture('stone', 40, 'M0 0H40M0 20H40M10 0V20M30 20V40', 'solid')}
       {texture('trees', 46, 'M4 12a8 8 0 1 0 16 0a8 8 0 1 0 -16 0M26 32a9 9 0 1 0 18 0a9 9 0 1 0 -18 0M27 8a5 5 0 1 0 10 0a5 5 0 1 0 -10 0M5 34a6 6 0 1 0 12 0a6 6 0 1 0 -12 0', 'solid')}
+      {texture('sea', 64, 'M6 14q6 -6 12 0t12 0M38 46q6 -6 12 0t12 0M42 18q4 -4 8 0t8 0M4 52q4 -4 8 0t8 0', 'solid')}
+      {texture('cinders', 48, 'M8 10l6 3l-1 6l7 4M30 34l5 -4l7 2M34 8v.01M10 36v.01M22 42v.01M42 18v.01M26 22v.01', 'solid')}
       <pattern id="locked" patternUnits="userSpaceOnUse" width={12} height={12}>
         <path className="locked" d="M0 12L12 0M-3 3L3 -3M9 15L15 9" />
       </pattern>

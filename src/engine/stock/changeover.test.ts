@@ -76,6 +76,11 @@ describe('changing a dungeon’s rules', () => {
   });
 });
 
+it('tells one from several by the number, where one word does for both', () => {
+  const dungeon = holding([[creature('1', 'Sahuagin', '1/2'), creature('3', 'sahuagin', '1/2'), creature('', 'sahuagin', '1/2')]], []);
+  expect(detailsOf(changed(dungeon, 'dnd-2024').levels[0].pins[0], 'encounter').creatures.map(({ name }) => name)).toEqual(['Sahuagin warrior', 'sahuagin warriors', 'sahuagin warrior']);
+});
+
 describe('what’s from other rules', () => {
   const dungeon = changeRules(holding([[creature('3', 'goblins', '1/4'), creature('1', 'ogre', '2')], [creature('', 'Goblin'), creature('2', 'orcs', '1/2')], [creature('1', 'Old Marrow')]], [[item('potion of greater healing', 'uncommon, 200 gp'), item('Coins', '30 gp')], [item('feather token', 'rare, 2,000 gp')]]), 'dnd-2024');
   const places = (...pins: number[]) => pins.map((pin) => ({ level: dungeon.levels[0].id, pin }));

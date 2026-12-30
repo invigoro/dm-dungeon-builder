@@ -45,6 +45,9 @@ function purposesFor(work: Work, rooms: readonly number[], purposes: readonly Pu
   const [first, last] = [order[0]?.[0], order.length > 1 ? order.at(-1)![0] : undefined];
 
   const court = courtyard(work);
+  // A ship isn't a warehouse, where there are both.
+  const isDeck = (cells: readonly number[]) => cells.length > 0 && cells.every((cell) => ground[cell] === groundCode('planks'));
+  const hasDecks = purposes.some(({ place }) => place === 'deck');
 
   const used = new Map<string, number>();
   for (const room of kept) used.set(room.name, 1);
@@ -53,6 +56,7 @@ function purposesFor(work: Work, rooms: readonly number[], purposes: readonly Pu
     const inside = cells.get(room) ?? [];
     const weights = purposes.map(({ name, weight = 1, size, place, ground: wanted }) => {
       if (place === 'court' ? room !== court : room === court) return 0;
+      if (hasDecks && (place === 'deck') !== isDeck(inside)) return 0;
       if (place === 'first' ? room !== first : place === 'last' && room !== last) return 0;
       if (size === 'small' ? inside.length > small : size === 'large' && inside.length < large) return 0;
       if (wanted && inside.filter((cell) => ground[cell] === groundCode(wanted)).length < Math.max(2, inside.length * 0.12)) return 0;

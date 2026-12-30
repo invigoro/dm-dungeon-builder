@@ -40,6 +40,10 @@ export interface Work {
   wayIn: number;
   /** The edges to leave open, or put a door on, when walls go up between one place and the next. */
   openings: Set<number>;
+  /** A cell to come in near, from the edge of the map, when it matters where; or -1. */
+  front: number;
+  /** What's put down to cross anything that can't be walked on. */
+  crossing: number;
 }
 
 /**
@@ -73,6 +77,8 @@ export function workOn(before: Level, settings: Settings, random: Random, { area
     made: [],
     wayIn: blank && wayIn >= 0 && free[wayIn] ? -1 : wayIn,
     openings: new Set(),
+    front: -1,
+    crossing: PLANKS,
   };
   if (blank) {
     for (const cell of cells) {

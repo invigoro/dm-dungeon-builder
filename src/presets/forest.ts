@@ -9,7 +9,7 @@ export const forest: Preset = {
   layout: 'open',
   solid: 'trees',
   material: 'bark',
-  settings: { crowded: 50, loops: 50, rough: 50, smallest: 4, largest: 11, odd: 0, wide: 50, passage: 1, winding: 80, doors: 0, secret: 0 },
+  settings: { crowded: 50, loops: 50, rough: 50, smallest: 4, largest: 11, odd: 0, wide: 50, passage: 1, winding: 80, doors: 0, secret: 0, ends: 0, fallen: 0 },
   wayIn: 'edge',
   doors: {},
   features: [

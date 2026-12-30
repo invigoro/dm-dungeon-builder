@@ -45,16 +45,18 @@ export interface Encounter {
 function groups(who: readonly Monster[], [least, most]: readonly [number, number], rank: number, size: number, living: ReadonlyMap<Monster, number>): { group: readonly (readonly [Monster, number])[]; weight: number }[] {
   const fair = who.filter((monster) => monster.xp > 0 && monster.rank <= rank);
   const found: { group: readonly (readonly [Monster, number])[]; weight: number }[] = [];
-  const add = (group: readonly (readonly [Monster, number])[]) => {
-    const [xp, count] = [group.reduce((sum, [{ xp }, count]) => sum + xp * count, 0), group.reduce((sum, [, count]) => sum + count, 0)];
-    if (xp <= least || xp > most || count > MOST) return;
+  const fits = (xp: number) => xp > least && xp <= most;
+  const add = (group: readonly (readonly [Monster, number])[], count: number) => {
     // About as many as the party is easiest to run, and a leader with others is best of all.
     const crowd = count <= size ? 1 : (count - size + 1) ** -2;
     found.push({ group, weight: crowd * (count === 1 ? 0.6 : 1) * (group.length > 1 ? 1.5 / fair.length : 1) * 0.4 ** (living.get(group[0][0]) ?? 0) });
   };
   for (const leader of fair) {
-    for (let count = 1; count <= MOST; count++) add([[leader, count]]);
-    for (const other of fair) if (other.xp < leader.xp) for (let count = 1; count < MOST; count++) add([[leader, 1], [other, count]]);
+    for (let count = 1; count <= MOST; count++) if (fits(leader.xp * count)) add([[leader, count]], count);
+    for (const other of fair) {
+      if (other.xp >= leader.xp) continue;
+      for (let count = 1; count < MOST; count++) if (fits(leader.xp + other.xp * count)) add([[leader, 1], [other, count]], count + 1);
+    }
   }
   return found;
 }

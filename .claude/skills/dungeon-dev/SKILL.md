@@ -57,7 +57,10 @@ docs/PLAN.md has the full layout, and marks what exists. The rules behind it:
 - **Presets are data.** A new kind of dungeon should need no new code. The engine never imports a
   preset. To add one:
   1. Write `src/presets/<id>.ts`, a test beside it that calls `trySeeds`, and a line in
-     `src/presets/index.ts`.
+     `src/presets/index.ts`. The test fills it too. `engine/generate/settings.ts` says all a preset can
+     be: what's solid, what its floors are (`floor`) and what crosses lava or a chasm (`crossing`), a
+     `plan` for packed rooms (`engine/generate/plans.ts`), and rooms that are only for ships (`deck`).
+     A new `solid` needs a colour in light and dark, and a texture in `ui/editor/MapView.tsx`.
   2. Write what it's filled with in `src/presets/contents/<id>.ts`, and a line in the `index.ts` there.
      `common.ts` has what suits several.
   3. Add its id to the bands of creatures that suit it, in both editions' `bands.ts`

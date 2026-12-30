@@ -400,6 +400,34 @@ details[open] > summary {
   outline-offset: 2px;
 }
 
+/* There are a lot of them for a phone, so they're two to a row there, by name alone. */
+@media (max-width: 34rem) {
+  .places {
+    grid-template-columns: 1fr 1fr;
+    gap: 0.45rem;
+  }
+
+  .place {
+    column-gap: 0.55rem;
+    align-items: center;
+    padding: 0.5rem 0.6rem;
+  }
+
+  .place .icon-thumb {
+    grid-row: auto;
+    width: 2rem;
+    height: 2rem;
+  }
+
+  .place strong {
+    line-height: 1.2;
+  }
+
+  .place .hint {
+    display: none;
+  }
+}
+
 .panel {
   display: flex;
   flex-direction: column;
@@ -458,6 +486,8 @@ details[open] > summary {
   --grass: #b4c295;
   --stone: #a3a39f;
   --trees: #7f9a68;
+  --sea: #8fb6c2;
+  --cinders: #8f807a;
   --floor: #fffdf8;
   --water: #b5dbe6;
   --deep-water: #6da9c4;
@@ -485,6 +515,8 @@ details[open] > summary {
     --grass: #16200f;
     --stone: #14171a;
     --trees: #0f1f12;
+    --sea: #0c1c26;
+    --cinders: #1a1110;
     --floor: #3b474d;
     --water: #2b5f74;
     --deep-water: #1b3f57;
@@ -1038,6 +1070,14 @@ details[open] > summary {
 
 .map.trees .solid {
   fill: var(--trees);
+}
+
+.map.sea .solid {
+  fill: var(--sea);
+}
+
+.map.cinders .solid {
+  fill: var(--cinders);
 }
 
 .map .floor {

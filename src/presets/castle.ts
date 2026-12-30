@@ -9,7 +9,7 @@ export const castle: Preset = {
   layout: 'packed',
   solid: 'grass',
   material: 'limestone',
-  settings: { crowded: 60, loops: 40, rough: 15, smallest: 3, largest: 8, odd: 0, wide: 50, passage: 2, winding: 0, doors: 90, secret: 15 },
+  settings: { crowded: 60, loops: 40, rough: 15, smallest: 3, largest: 8, odd: 0, wide: 50, passage: 2, winding: 0, doors: 90, secret: 15, ends: 0, fallen: 0 },
   wayIn: 'edge',
   gate: 'portcullis',
   doors: { door: 14, 'locked-door': 3, 'barred-door': 1, archway: 4 },

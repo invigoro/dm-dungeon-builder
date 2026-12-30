@@ -17,7 +17,8 @@ The site must be static, hosted on GitHub Pages, and everything runs in the brow
 **Current phase:** Phases 0 to 6 are done: a dungeon of several levels can be generated or drawn by
 hand, joined by stairs, filled with encounters, traps and loot for a party under either of D&D's
 editions or for another game, looked over for mistakes, and kept. The site went live as Minos, at
-https://minos.invigoro.me/, on 2026-12-30. Phase 7 is next, and hasn't been started.
+https://minos.invigoro.me/, on 2026-12-30. Phase 7 is under way: its ten places are in, and presets of
+the game master's own are still to come.
 
 ## What was asked for, and where it is
 
@@ -104,11 +105,15 @@ There are five layouts, and every preset is one of them with settings:
 
 | Layout | How it's made | Suits |
 | --- | --- | --- |
-| Rooms and passages | rooms placed apart, joined by the shortest set of passages, then a few loops | dungeon, crypt, temple, sewer |
-| Packed rooms | a building split again and again, with thin walls and doors; in hexes, rooms grown side by side | castle, manor, tower, ship |
+| Rooms and passages | rooms placed apart, joined by the shortest set of passages, then a few loops, and dead ends if they're wanted | dungeon, crypt, sewers, mine |
+| Packed rooms | a building split again and again, with thin walls and doors; in hexes, rooms grown side by side | castle, temple, abandoned city, docks, ship, wizard's tower |
 | Caverns | noise smoothed into caves, then joined | cave, volcano, underworld |
-| Maze | Daedalus's winding and branching mazes | labyrinth, catacombs, mine |
-| Open ground | clearings and paths among obstacles | forest, docks, ruins |
+| Maze | Daedalus's winding and branching mazes | labyrinth |
+| Open ground | clearings and paths among obstacles | forest |
+
+Packed rooms can follow a plan (`generate/plans.ts`), which says what the building's shape is before it's
+split: great halls down the middle with both sides alike (the temple), a hull (the ship), rings round a
+middle room (the tower), or a town, a quay and piers with ships at them (the docks).
 
 **The promise:** every room can be reached from the way in. If the only way is a secret door, the
 room list says so. It also says when a change by hand has cut a room off.
@@ -124,8 +129,9 @@ in `presets/contents/`, which loads apart from the page. Adding a preset takes t
 in each one's list, and saying which creatures suit it.
 
 - **Phase 2, one for each layout:** dungeon, castle, cave, labyrinth, forest.
-- **Phase 7:** underground volcano, docks, crypt, temple, sewers, mine, wizard's tower, ship,
-  ruins, underworld.
+- **Phase 7:** temple, crypt, abandoned city, sewers, mine, docks, ship, wizard's tower, volcano,
+  underworld. Tim asked for the abandoned city, which takes the place of the ruins planned at first, as
+  the two would have been much the same map.
 - **The game master's own:** any preset's settings can be changed and kept under a new name.
 
 Settings show plain choices first (how crowded, how many loops, how many doors), with the layout's own
@@ -459,7 +465,8 @@ src/
     paths.ts · explore.ts     • what can be reached, on a level and through the whole dungeon
     pins.ts                   • what a pin is, and what each kind has
     find.ts · check.ts        • searching rooms and pins; the dungeon check
-    generate/                 • a file for each step, and each layout; what must hold of a level
+    generate/                 • a file for each step, and each layout; the plans that packed rooms can
+                                follow; what must hold of a level
     rules.ts                  • what's asked of a set of rules
     stock/                    • filling a level: what goes where, encounters, and the settings; the
                                 game master's own lists of creatures; changing a dungeon's rules

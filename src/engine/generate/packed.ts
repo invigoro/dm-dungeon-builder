@@ -2,26 +2,29 @@
 import { edgeCode, SOLID } from '../dungeon';
 import { randomInt, shuffled } from '../../kit/rng';
 import { findWay } from './dig';
-import { apart, around, eachEdge, flood, FLOOR, isAtRim, makeRoom, openUp, WALL, wallOff, type Work } from './work';
+import { PLANS, type Add, type What } from './plans';
+import type { Preset } from './settings';
+import { apart, around, eachEdge, flood, FLOOR, isAtRim, makeRoom, openUp, PLANKS, WALL, wallOff, type Work } from './work';
 
 const WINDOW = edgeCode('window');
 
-/** Somewhere in the building: a room, a hall that rooms open off, or a courtyard. */
 interface Part {
-  what: 'room' | 'hall' | 'court';
+  what: What;
   cells: number[];
 }
 
-export function packed(work: Work): void {
+/** A preset can have a plan of its own, for a whole level. Part of one is only filled in again. */
+export function packed(work: Work, _: unknown, { plan: name }: Pick<Preset, 'plan'>): void {
   const { grid, random, settings, cells, before, whole } = work;
-  const building = new Set(whole ? cells.filter(within(work)) : cells.filter((cell) => before.ground[cell] !== SOLID));
+  const plan = whole && name ? PLANS[name](work) : null;
+  const building = new Set(whole ? cells.filter(plan?.within ?? within(work)) : cells.filter((cell) => before.ground[cell] !== SOLID));
   // An area with nothing in it yet is built on all over.
   if (building.size === 0) for (const cell of cells) building.add(cell);
   if (building.size === 0) return;
 
   const partAt = new Int32Array(grid.cells).fill(-1);
   const parts: Part[] = [];
-  const add = (what: Part['what'], cells: Iterable<number>) => {
+  const add: Add = (what, cells) => {
     const part: Part = { what, cells: [] };
     for (const cell of cells) {
       if (!building.has(cell) || partAt[cell] >= 0) continue;
@@ -31,9 +34,17 @@ export function packed(work: Work): void {
     if (part.cells.length > 0) parts.push(part);
   };
 
+  // However big it is, it's never split into more rooms than can be numbered.
+  const smallest = Math.max(settings.smallest, Math.ceil(Math.sqrt(building.size / 300)));
+  const largest = Math.max(settings.largest, smallest * 2 - 1);
+  const fillIn = (cells: readonly number[], add: Add) => (grid.topology.straight ? split(work, cells, smallest, largest, add) : grow(work, cells, smallest, largest, add));
+
   const [width, height] = [grid.width, grid.height];
   const across = Math.min(width, height);
-  if (whole && across >= 20) {
+  if (plan) {
+    plan.lay([...building], add, fillIn);
+    work.front = plan.front ?? -1;
+  } else if (whole && across >= 20) {
     if (random() < 0.8) for (const tower of towers(work)) add('room', tower.filter((cell) => work.free[cell] && (building.add(cell), true)));
     if (random() < 0.85) {
       const share = () => 0.34 - 0.14 * (settings.crowded / 100) + random() * 0.08;
@@ -41,21 +52,21 @@ export function packed(work: Work): void {
       add('court', grid.footprint(Math.round((width - w) / 2), Math.round((height - h) / 2), w, h) ?? []);
     }
   }
-  // However big it is, it's never split into more rooms than can be numbered.
-  const smallest = Math.max(settings.smallest, Math.ceil(Math.sqrt(building.size / 300)));
-  const largest = Math.max(settings.largest, smallest * 2 - 1);
-  const left = [...building].filter((cell) => partAt[cell] < 0);
-  if (grid.topology.straight) split(work, left, smallest, largest, add);
-  else grow(work, left, smallest, largest, add);
+  fillIn([...building].filter((cell) => partAt[cell] < 0), add);
 
+  const decks = parts.flatMap(({ what, cells }) => (what === 'pier' || what === 'ship' ? [...cells] : []));
   const tidied = tidy(work, parts, Math.max(3, (smallest * smallest) / 2));
   for (const { what, cells } of tidied) {
-    if (what === 'hall') for (const cell of cells) work.ground[cell] = FLOOR;
+    if (isHall(what)) for (const cell of cells) work.ground[cell] = FLOOR;
     else makeRoom(work, cells);
   }
+  for (const cell of decks) work.ground[cell] = PLANKS;
   wallOff(work);
-  openDoorways(work, tidied);
+  openDoorways(work, tidied, plan?.match);
+  if (settings.fallen > 0) knockDown(work);
 }
+
+const isHall = (what: What) => what === 'hall' || what === 'pier';
 
 /** Whether a cell's inside the building, when there's a whole level to put it in: clear of the edge, with a corner missing here and there. */
 function within({ grid, random, settings }: Work): (cell: number) => boolean {
@@ -84,8 +95,6 @@ function towers({ grid, random }: Work): number[][] {
   const corners = [grid.cell(inset, inset), grid.cell(width - 1 - inset, inset), grid.cell(width - 1 - inset, height - 1 - inset), grid.cell(inset, height - 1 - inset)];
   return corners.map((corner) => flood(grid, corner, (cell) => apart(grid, corner, cell) <= size && !isAtRim(grid, cell)));
 }
-
-type Add = (what: Part['what'], cells: Iterable<number>) => void;
 
 /** Splits columns and rows in two, and each half again, until they're the size of rooms. Now and then a hall's left between two halves. */
 function split({ grid, random, settings }: Work, cells: readonly number[], smallest: number, largest: number, add: Add): void {
@@ -179,17 +188,20 @@ function tidy({ grid }: Work, parts: readonly Part[], least: number): Part[] {
     return [...touching].sort(([, one], [, other]) => other - one).map(([part]) => part);
   };
   // Halls that touch are one hall.
-  for (const piece of pieces) if (piece.what === 'hall') for (const other of beside(piece)) if (other.what === 'hall') join(other, piece);
+  for (const piece of pieces) if (isHall(piece.what)) for (const other of beside(piece)) if (isHall(other.what)) join(other, piece);
   for (const piece of [...pieces].sort((one, other) => one.cells.length - other.cells.length)) {
-    if (piece.cells.length === 0 || piece.cells.length >= least || piece.what === 'court') continue;
-    const [into] = beside(piece).filter((part) => part.what !== 'court');
+    if (piece.cells.length === 0 || piece.cells.length >= least || piece.what === 'court' || piece.what === 'ship') continue;
+    const [into] = beside(piece).filter((part) => part.what !== 'court' && part.what !== 'ship');
     if (into) join(piece, into);
   }
   return pieces.filter((piece) => piece.cells.length > 0);
 }
 
-/** Opens a doorway between enough of the parts to join them all, by way of halls where it can, and a few more for ways round. */
-function openDoorways(work: Work, parts: readonly Part[]): void {
+/**
+ * Opens a doorway between enough of the parts to join them all, by way of halls where it can, and a few more for ways round.
+ * Where two sides are alike, so are their doorways.
+ */
+function openDoorways(work: Work, parts: readonly Part[], match?: (cell: number) => number): void {
   const { grid, random, settings, edges, openings } = work;
   const at = new Map<number, number>();
   parts.forEach(({ cells }, i) => cells.forEach((cell) => at.set(cell, i)));
@@ -205,7 +217,7 @@ function openDoorways(work: Work, parts: readonly Part[]): void {
   const pairs = [...shared].map(([pair, between]) => {
     const [one, two] = [Math.floor(pair / parts.length), pair % parts.length];
     const kinds = [parts[one].what, parts[two].what];
-    const dear = kinds.includes('hall') ? 0 : kinds.includes('court') ? 1.5 : 2;
+    const dear = kinds.some(isHall) ? 0 : kinds.includes('court') ? 1.5 : kinds.includes('ship') ? 6 : 2;
     return { one, two, between, hall: dear === 0, cost: dear + random() * 2 };
   });
   const group = parts.map((_, i) => i);
@@ -214,7 +226,16 @@ function openDoorways(work: Work, parts: readonly Part[]): void {
     const joined = groupOf(one) === groupOf(two);
     if (joined && random() * 100 >= settings.loops * (hall ? 0.4 : 0.25)) continue;
     group[groupOf(one)] = groupOf(two);
-    openUp(work, middling(work, between));
+    const edge = middling(work, between, match ? 0 : 0.8);
+    openUp(work, edge);
+    if (!match) continue;
+    const { cell, other } = grid.edgeAt(edge);
+    const [here, there] = [match(cell), match(other)];
+    const [side] = Array.from({ length: grid.sides }, (_, side) => side).filter((side) => here >= 0 && grid.across(here, side) === there);
+    const [its, beyond] = [at.get(here), at.get(there)];
+    if (side === undefined || its === undefined || beyond === undefined || its === beyond) continue;
+    group[groupOf(its)] = groupOf(beyond);
+    openUp(work, grid.edge(here, side));
   }
 
   // Windows on to a courtyard.
@@ -237,8 +258,20 @@ const isBetween = ({ grid, roomAt }: Work, edge: number) => {
   return other >= 0 && roomAt[cell] !== roomAt[other];
 };
 
+/** Breaks holes in the walls, here and there, that go through whatever stands within a step or two. */
+function knockDown(work: Work): void {
+  const { grid, random, settings, cells, free, ground } = work;
+  const open = cells.filter((cell) => ground[cell] !== SOLID);
+  for (let holes = Math.round((settings.fallen / 100) * (open.length / 28)); holes > 0; holes--) {
+    const middle = open[randomInt(random, open.length)];
+    const wide = 1 + random() * 1.6;
+    const near = new Set(flood(grid, middle, (cell) => free[cell] === 1 && ground[cell] !== SOLID && apart(grid, middle, cell) <= wide));
+    for (const cell of near) for (let side = 0; side < grid.sides / 2; side++) if (near.has(grid.across(cell, side))) openUp(work, grid.edge(cell, side));
+  }
+}
+
 /** An edge near the middle of some, give or take. */
-function middling({ grid, random }: Work, edges: readonly number[]): number {
+function middling({ grid, random }: Work, edges: readonly number[], stray: number): number {
   const points = edges.map((edge) => {
     const { cell, side } = grid.edgeAt(edge);
     const [from, to] = grid.side(cell, side);
@@ -246,6 +279,6 @@ function middling({ grid, random }: Work, edges: readonly number[]): number {
   });
   const [x, y] = [points.reduce((sum, point) => sum + point.x, 0) / points.length, points.reduce((sum, point) => sum + point.y, 0) / points.length];
   const reach = Math.max(...points.map((point) => Math.hypot(point.x - x, point.y - y)));
-  const off = points.map((point) => Math.hypot(point.x - x, point.y - y) + random() * reach * 0.8);
+  const off = points.map((point) => Math.hypot(point.x - x, point.y - y) + random() * reach * stray);
   return edges[off.indexOf(Math.min(...off))];
 }
