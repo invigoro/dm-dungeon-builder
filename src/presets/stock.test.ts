@@ -12,6 +12,7 @@ import { anotherItem, canMakeUp, fill, isLoose, makeUpPin, refill, rerollItem, t
 import { gridOf } from '../engine/topology/grid';
 import { GRID_KINDS } from '../engine/topology/topology';
 import { rules } from '../rules/dnd-2014';
+import { rules as rules2024 } from '../rules/dnd-2024';
 import { PRESETS, presetOf } from '.';
 import { CONTENTS } from './contents';
 
@@ -23,12 +24,13 @@ const kinds = (level: Level, kind: Pin['kind']) => level.pins.filter((pin) => pi
 describe.each(PRESETS.map(({ id }) => id))('a %s, filled', (preset) => {
   it.each(GRID_KINDS)('is sound whatever the seed, in %ss', { timeout: 60_000 }, (kind) => {
     const wrong = new Set<string>();
-    for (let seed = 0; seed < 60; seed++) {
+    for (let seed = 0; seed < 90; seed++) {
       const random = mulberry32(seed);
+      const by = seed < 60 ? rules : rules2024;
       const party = { size: 1 + randomInt(random, 10), level: 1 + randomInt(random, 20) };
       const settings = seed % 3 === 0 ? { encounters: randomInt(random, 101), danger: randomInt(random, 101), traps: randomInt(random, 101), treasure: randomInt(random, 101), others: randomInt(random, 101) } : {};
       const bare = made(kind, preset, seed, 8 + (seed % 30));
-      const level = fill(bare, stocking(preset, seed, { party, settings }));
+      const level = fill(bare, stocking(preset, seed, { rules: by, party, settings }));
       const say = (what: string) => wrong.add(`seed ${seed}: ${what}`);
 
       const before = new Set(checkDungeon({ levels: [bare] }).map(({ says }) => says));
@@ -41,7 +43,7 @@ describe.each(PRESETS.map(({ id }) => id))('a %s, filled', (preset) => {
         if (!isLoose(pin)) say(`${pinTitle(pin)} isn’t loose`);
         if (/[{}]|undefined|null|NaN/.test(JSON.stringify([pin.title, pin.readAloud, pin.notes, Object.values(detailsOf(pin, pin.kind)).map(String)]))) say(`${pinTitle(pin)} has a gap in it`);
       }
-      for (const pin of kinds(level, 'encounter')) if (measure(detailsOf(pin, 'encounter').creatures, party, rules)?.hard === 'beyond') say(`${pinTitle(pin)} is beyond them`);
+      for (const pin of kinds(level, 'encounter')) if (measure(detailsOf(pin, 'encounter').creatures, party, by)?.hard === 'beyond') say(`${pinTitle(pin)} is beyond them`);
       // It's all there when it's opened again, so nothing's too long or malformed.
       const saved = JSON.parse(JSON.stringify(writeDungeon({ ...newDungeon(), levels: [level] })));
       expect(readDungeon(saved)!.levels[0].pins).toEqual(level.pins);

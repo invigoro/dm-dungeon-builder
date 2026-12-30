@@ -2,7 +2,7 @@
  * What both editions of D&D share. The sums are from their System Reference Documents, 5.1 for 2014 and
  * 5.2.1 for 2024: SOURCES.md says which came from where.
  */
-import type { Hardness, MagicItem, Mind, Monster, Party, Peril, Test } from '../engine/rules';
+import type { Band, Hardness, MagicItem, Mind, Monster, Party, Peril, Ruleset, Test } from '../engine/rules';
 import type { Money } from '../engine/loot/money';
 import { randomInt, type Random } from '../kit/rng';
 import { waysOf } from './ways';
@@ -50,9 +50,14 @@ export const MONEY: Money = { unit: 'gp', coins: { cp: 0.01, sp: 0.1, ep: 0.5, g
 export const RARITIES = ['common', 'uncommon', 'rare', 'very rare', 'legendary'] as const;
 type Rarity = (typeof RARITIES)[number];
 
-/** What a magic item's worth, by its rarity. From SRD 5.2.1. What's used up is worth half. */
+/** What a magic item's worth, by its rarity. What's used up is worth half. From SRD 5.2.1, as is what a scroll's worth. */
 const VALUE: Record<Rarity, number> = { common: 100, uncommon: 400, rare: 4000, 'very rare': 40_000, legendary: 200_000 };
-export const price = ({ rarity, once }: MagicItem): number => VALUE[rarity as Rarity] / (once ? 2 : 1);
+/** What a spell costs to write out, by its level, from a cantrip up. Its scroll's worth double. */
+const SCRIBING = [15, 25, 100, 150, 1000, 1500, 10_000, 12_500, 15_000, 50_000];
+export function price({ name, rarity, once }: MagicItem): number {
+  const [, spell] = name.match(/^spell scroll \((.+)\)$/) ?? [];
+  return spell ? 2 * SCRIBING[Number(spell.match(/\d/) ?? 0)] : VALUE[rarity as Rarity] / (once ? 2 : 1);
+}
 
 /** How often each rarity comes up. Made up for this site, as neither document says. */
 export function luck(level: number): Record<Rarity, number> {
@@ -107,8 +112,9 @@ export function word(word: string, peril: Peril, party: Party, random: Random): 
 /** Words that don't just take an s. */
 const PLURALS: readonly (readonly [RegExp, string])[] = [
   [/^animated armor$/, 'suits of animated armor'],
-  [/^(swarm|rug) of/, '$1s of'],
-  [/(drow|deer|elk|folk|sahuagin|duergar|spawn|erinyes|triceratops|rex)$/, '$1'],
+  [/^(swarm|rug|animated rug|minotaur) of/, '$1s of'],
+  [/^sphinx of/, 'sphinxes of'],
+  [/(drow|deer|elk|folk|sahuagin|duergar|spawn|erinyes|triceratops|rex|infantry)$/, '$1'],
   [/wolf$/, 'wolves'],
   [/djinni$/, 'djinn'],
   [/efreeti$/, 'efreet'],
@@ -135,6 +141,57 @@ const MINDS: Readonly<Record<string, Mind>> = {
   humanoid: 'people', giant: 'people', fey: 'people', beast: 'beast', undead: 'undead', construct: 'made', ooze: 'mindless', plant: 'mindless',
   fiend: 'fiend', monstrosity: 'monster', aberration: 'monster', celestial: 'monster', elemental: 'element', dragon: 'dragon',
 }; // prettier-ignore
+/** The ones that don't think as the rest of their kind do, whichever edition says what kind that is. */
+const OTHERWISE: readonly (readonly [RegExp, Mind])[] = [
+  [/^(centaur|gnoll|sahuagin|merfolk|kobold|grimlock|half-dragon|oni$|were(bear|boar|rat|tiger|wolf)$)/, 'people'],
+  [/^(worg|lamia|spirit naga|gorgon)$/, 'monster'],
+  [/^(giant (eagle|elk|owl|vulture)|axe beak|flying snake|stirge)$/, 'beast'],
+];
+const mindOf = (name: string, kind: string): Mind => OTHERWISE.find(([who]) => who.test(name))?.[1] ?? MINDS[kind];
 
-export const monstersFrom = (rows: readonly (readonly [string, string, string, number])[], link: (page: number) => string): Monster[] =>
-  rows.map(([name, danger, kind, page]) => ({ name, plural: plural(name), danger, rank: rankOf(danger), xp: xpOf(danger)!, mind: MINDS[kind], doing: waysOf(name), page: link(page) }));
+/** The documents' creatures, from their lists. */
+export const monstersFrom = (rows: readonly (readonly [name: string, cr: string, kind: string, page: number])[], link: (page: number) => string): Monster[] =>
+  rows.map(([name, danger, kind, page]) => ({ name, plural: plural(name), danger, rank: rankOf(danger), xp: xpOf(danger)!, mind: mindOf(name, kind), doing: waysOf(name), page: link(page) }));
+
+/** Creatures that would be found together, with their picture, and the presets they suit. */
+export const band = (icon: string, places: string, who: string, more: Pick<Band, 'ground' | 'weight'> = {}): Band => ({ icon, places: places.split(' '), who: who.split(', '), ...more });
+
+/** What "any weapon" and the like might be, so that a +1 weapon is a +1 longsword. */
+const ANY: Readonly<Record<string, readonly string[]>> = {
+  weapon: ['longsword', 'shortsword', 'greatsword', 'rapier', 'scimitar', 'dagger', 'battleaxe', 'greataxe', 'handaxe', 'warhammer', 'mace', 'spear', 'quarterstaff', 'shortbow', 'longbow', 'light crossbow', 'halberd', 'morningstar'],
+  armor: ['leather armor', 'studded leather', 'chain shirt', 'scale mail', 'breastplate', 'half plate', 'chain mail', 'splint', 'plate'],
+  ammunition: ['arrows', 'crossbow bolts'],
+  'ammunition of slaying': ['arrow of slaying', 'crossbow bolt of slaying'],
+};
+/** Items besides potions and scrolls that are gone once they've been used. */
+const USED_UP = /^(\+\d ammunition|\+\d (arrows|crossbow bolts)|(arrow|ammunition) of slaying|bag of beans|bead of|candle of|dust of|elemental gem|feather token|necklace of fireballs|restorative ointment|sovereign glue|universal solvent|oil of|philter)/;
+/** Several of a kind come up no oftener than one thing would. */
+const alike = (name: string) => (/^(Ioun stone of|figurine of|(potion|belt) of .*giant|feather token \(|spell scroll)/.test(name) ? 0.3 : /^potion of .*healing/.test(name) ? 6 : 1);
+
+/** The documents' magic items, from their lists. */
+export const magicFrom = (rows: readonly (readonly [name: string, rarity: string, sort: string, page: number])[], link: (page: number) => string): MagicItem[] =>
+  rows.flatMap(([name, rarity, sort, page]) => {
+    const once = sort === 'potion' || sort === 'scroll' || USED_UP.test(name);
+    const [, plus = '', what] = name.match(/^(\+\d )?(.*)$/)!;
+    if (!Object.hasOwn(ANY, what)) return [{ name, rarity, once, page: link(page), weight: alike(name) }];
+    return ANY[what].map((each) => ({ name: `${plus}${each}`, rarity, once, page: link(page), weight: 2 / ANY[what].length }));
+  });
+
+/** Everything about an edition but its lists, which are what set it apart. */
+export function edition(own: Pick<Ruleset, 'id' | 'source' | 'about' | 'bands' | 'monsters' | 'magic' | 'instead'>): Ruleset {
+  return {
+    ...own,
+    monster: byName(own.monsters, ({ name, plural }) => [name, plural]),
+    xp: xpOf,
+    budget,
+    strongest,
+    magicItem: byName(own.magic, ({ name }) => [name]),
+    rarities: RARITIES,
+    luck,
+    price,
+    money: MONEY,
+    purse,
+    test,
+    word,
+  };
+}

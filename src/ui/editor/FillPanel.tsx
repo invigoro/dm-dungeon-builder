@@ -110,8 +110,7 @@ export function FillPanel({ dungeon, level, ready, failed, onRetry, stock, onCha
         <summary>Where it’s from</summary>
         <div className="side-panel hint">
           <p>
-            Creatures and magic items are from SRD 5.1, the 2014 rules. Those say nothing about how hard an encounter is or what magic items are worth, so both are measured by SRD 5.2.1, the 2024 ones. It adds up experience and no more, so a big group of
-            weak creatures may be harder than it says. The rest was written for this site.
+            {ready?.rules.about} That adds up experience and no more, so a big group of weak creatures may be harder than it says. The rest was written for this site.
           </p>
           <Credits />
         </div>

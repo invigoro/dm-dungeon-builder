@@ -10,12 +10,19 @@ export interface Supplies {
   contents: Readonly<Record<string, Contents>>;
 }
 
-let loading: Promise<Supplies> | null = null;
+const SETS: Readonly<Record<Rules, () => Promise<{ rules: Ruleset }>>> = {
+  'dnd-2014': () => import('./dnd-2014'),
+  'dnd-2024': () => import('./dnd-2024'),
+  other: () => import('./dnd-2014'),
+};
+const loading = new Map<Rules, Promise<Supplies>>();
 
-/** Until there are others, every dungeon has D&D's 2014 rules, whichever it names. */
-export function supplies(_rules: Rules): Promise<Supplies> {
-  loading ??= Promise.all([import('./dnd-2014'), import('../presets/contents')]).then(([{ rules }, { CONTENTS }]) => ({ rules, contents: CONTENTS }));
+export function supplies(rules: Rules): Promise<Supplies> {
+  const there = loading.get(rules);
+  if (there) return there;
+  const coming = Promise.all([SETS[rules](), import('../presets/contents')]).then(([{ rules }, { CONTENTS }]) => ({ rules, contents: CONTENTS }));
+  loading.set(rules, coming);
   // One that failed, as when the connection drops, is tried again next time.
-  loading.catch(() => (loading = null));
-  return loading;
+  coming.catch(() => loading.delete(rules));
+  return coming;
 }

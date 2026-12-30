@@ -124,8 +124,8 @@ export function newLevel(kind: GridKind, width: number, height: number, name = '
   };
 }
 
-export function newDungeon({ title = '', kind = 'square', width = SIZES[0].size, height = width, party = FIRST_PARTY }: { title?: string; kind?: GridKind; width?: number; height?: number; party?: Party } = {}): Dungeon {
-  return { id: newId(), title, rules: 'dnd-2014', party, levels: [newLevel(kind, width, height)] };
+export function newDungeon({ title = '', kind = 'square', width = SIZES[0].size, height = width, rules = RULES[0], party = FIRST_PARTY }: { title?: string; kind?: GridKind; width?: number; height?: number; rules?: Rules; party?: Party } = {}): Dungeon {
+  return { id: newId(), title, rules, party, levels: [newLevel(kind, width, height)] };
 }
 
 export const levelOf = ({ levels }: Pick<Dungeon, 'levels'>, id: string): Level | null => levels.find((level) => level.id === id) ?? null;

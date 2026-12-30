@@ -82,6 +82,8 @@ export interface Ruleset {
   id: Rules;
   /** Where its creatures and items come from, for saying so on the page. */
   source: string;
+  /** What there is to say about what's from there, and what isn't. */
+  about: string;
   monsters: readonly Monster[];
   /** A creature by its name, or by what several are called. */
   monster(name: string): Monster | null;
@@ -100,6 +102,8 @@ export interface Ruleset {
   /** How often each rarity comes up. */
   luck(level: number): Readonly<Record<string, number>>;
   price(item: MagicItem): number;
+  /** What these rules call a creature or an item that others have by another name, one or several of it, or null. */
+  instead(name: string): string | null;
   money: Money;
   /** About what there is to find in one place, for each character. */
   purse(level: number): number;

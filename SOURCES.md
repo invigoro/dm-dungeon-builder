@@ -25,18 +25,23 @@ asks for its own statement, word for word. Both are here, and at the foot of the
 | --- | --- | --- |
 | 318 creatures: name, challenge rating, type and page | 5.1 | `src/rules/dnd-2014/creatures.ts` |
 | 301 magic items: name, rarity, sort and page | 5.1 | `src/rules/dnd-2014/magic.ts` |
+| 330 creatures: name, challenge rating, type and page | 5.2.1 | `src/rules/dnd-2024/creatures.ts` |
+| 318 magic items: name, rarity, sort and page | 5.2.1 | `src/rules/dnd-2024/magic.ts` |
 | XP for each challenge rating | both, which agree | `src/rules/dnd.ts` |
 | Traps' save DCs, attack bonuses and damage | 5.1 | `src/rules/dnd.ts` |
 | How hard an encounter is: the XP budget by level | 5.2.1, as 5.1 has none | `src/rules/dnd.ts` |
-| What a magic item is worth, by its rarity | 5.2.1, as 5.1 has none | `src/rules/dnd.ts` |
+| What a magic item is worth, by its rarity, and a spell scroll by what it costs to write | 5.2.1, as 5.1 has none | `src/rules/dnd.ts` |
 
-- **How the lists were made:** the text was taken out of the PDF of SRD 5.1 (`SRD_CC_v5.1.pdf`, from
-  dndbeyond.com, fetched on 2026-12-29) with `pdftotext -raw`, and a script picked out each stat
-  block's name, type and challenge rating, and each magic item's name, type and rarity. A few that
-  the layout had muddled were put right by hand.
+- **How the lists were made:** the text was taken out of each document's PDF with `pdftotext -raw`,
+  and a script picked out each stat block's name, type and challenge rating, and each magic item's
+  name, type and rarity. A few that the layout had muddled were put right by hand. The PDFs are from
+  dndbeyond.com: `SRD_CC_v5.1.pdf`, fetched on 2026-12-29, and `SRD_CC_v5.2.1.pdf`, on 2026-12-30.
 - **Changes:** names are in lower case, apart from proper names. An item that comes in several
   rarities is listed once for each, and so is each giant's belt or potion. "Succubus/Incubus" is two
-  creatures. The plurals are this site's.
+  creatures in 5.1's list. A +1 weapon is offered as a +1 longsword, a +1 dagger and so on. The
+  plurals are this site's.
+- **From one to the other:** which creature or item in one document is the other's by a new name
+  (`src/rules/renamed.ts`) was worked out for this site, from their names and challenge ratings.
 - **Links:** a creature or an item links to its page in the document, on dndbeyond.com. Nothing's
   copied from its description.
 
@@ -44,7 +49,7 @@ asks for its own statement, word for word. Both are here, and at the foot of the
 
 Neither document says any of this, and none of it is taken from another book:
 
-- which creatures would be found together, and in which presets (`src/rules/dnd-2014/bands.ts`)
+- which creatures would be found together, and in which presets (each edition's `bands.ts`)
 - what creatures are doing when they're found
 - how much loot there is, and how rare its magic items are, at each level (`src/rules/dnd.ts`)
 - the traps, obstacles, sights, people, inscriptions, hiding places and ordinary treasure in each

@@ -5,9 +5,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { checkDungeon } from '../engine/check';
 import { newDungeon, type Dungeon } from '../engine/dungeon';
 import { wrongWith } from '../engine/generate/check';
+import { detailsOf } from '../engine/pins';
 import { entries, exportFile, keep, readExport, tableShelf } from '../kit/library';
 import { SITE_NAME } from '../kit/site';
 import * as rules from '../rules';
+import { rules as rules2024 } from '../rules/dnd-2024';
 import { fakeIconFetch } from '../test/icons';
 import { entryOf } from './editor/saver';
 import { Home } from './Home';
@@ -79,6 +81,20 @@ describe('a new dungeon', () => {
     cleanup();
     open();
     expect(screen.getByLabelText('Their level')).toHaveValue('9');
+  });
+
+  it('has whichever edition’s creatures are chosen, which is remembered', async () => {
+    const onStart = open();
+    fireEvent.change(screen.getByLabelText('Rules'), { target: { value: 'dnd-2024' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Generate' }));
+    const dungeon = await started(onStart);
+    expect(dungeon.rules).toBe('dnd-2024');
+    const creatures = dungeon.levels[0].pins.flatMap((pin) => (pin.kind === 'encounter' ? detailsOf(pin, 'encounter').creatures : []));
+    expect(creatures.length).toBeGreaterThan(0);
+    expect(creatures.filter(({ name }) => !rules2024.monster(name))).toEqual([]);
+    cleanup();
+    open();
+    expect(screen.getByLabelText('Rules')).toHaveValue('dnd-2024');
   });
 
   it('has the game master’s own loot in it', async () => {

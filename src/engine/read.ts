@@ -217,6 +217,9 @@ export function readParty(data: unknown): Party {
   return { size: within(input?.size, LARGEST_PARTY, FIRST_PARTY.size), level: within(input?.level, HIGHEST_LEVEL, FIRST_PARTY.level) };
 }
 
+/** Which rules, from untrusted data: the first, if it's none that there are. */
+export const readRules = (data: unknown): Rules => RULES.find((rules) => rules === data) ?? RULES[0];
+
 /** A dungeon from untrusted data, or null if it doesn't hold a whole one. */
 export function readDungeon(data: unknown): Dungeon | null {
   const input = fieldsOf(data);
@@ -240,7 +243,7 @@ export function readDungeon(data: unknown): Dungeon | null {
   return {
     id: input.id,
     title: text(input.title, LONGEST.title),
-    rules: RULES.includes(input.rules as Rules) ? (input.rules as Rules) : 'dnd-2014',
+    rules: readRules(input.rules),
     party: readParty(input.party),
     levels: joined,
   };

@@ -15,9 +15,9 @@ const WAYS: readonly (readonly [who: string, doing: Doing])[] = [
     several: ['Posing as a whole set of furniture', 'Posing as a heap of treasure, a piece each'],
   }],
   ['rust monster', { any: ['Eating the hinges off a door', 'After the party’s metal, not the party', 'Gnawing at a rusted suit of armour, with its owner still in it'] }],
-  ['gynosphinx, androsphinx, guardian naga', { any: ['Waiting for someone who can hold a conversation', 'Guarding a way through, and willing to be answered instead of fought', 'Asking a riddle of the last people who came, who are bones by now'] }],
+  ['gynosphinx, androsphinx, sphinx of lore, sphinx of valor, sphinx of wonder, guardian naga', { any: ['Waiting for someone who can hold a conversation', 'Guarding a way through, and willing to be answered instead of fought', 'Asking a riddle of the last people who came, who are bones by now'] }],
   ['gargoyle', { any: ['Crouched among the carvings, and as still', 'Perched above the door that the party comes in by'], one: ['Pretending to be one of a set. The set should have one fewer'], several: ['Pretending to be statues. Two of them have swapped places since the party came in'] }],
-  ['unicorn, pegasus, centaur, dryad, treant', { any: ['Standing over something hurt, and in no mood for swords', 'Putting out a fire that somebody left', 'Listening to the trees', 'Waiting to ask what the party wants here, and only once', 'Following tracks. They’re of something the party has met, or will'] }],
+  ['unicorn, pegasus, centaur, centaur trooper, dryad, treant', { any: ['Standing over something hurt, and in no mood for swords', 'Putting out a fire that somebody left', 'Listening to the trees', 'Waiting to ask what the party wants here, and only once', 'Following tracks. They’re of something the party has met, or will'] }],
   ['satyr, sprite, blink dog', { any: ['Playing a trick on somebody who hasn’t noticed yet', 'Chasing something that isn’t there, and enjoying it', 'Watching from the leaves, and laughing', 'Moving a signpost'] }],
 ]; // prettier-ignore
 

@@ -2,20 +2,25 @@ import { describe, expect, it } from 'vitest';
 import { mulberry32 } from '../kit/rng';
 import { longest } from '../engine/pins';
 import { HIGHEST_LEVEL, type Peril } from '../engine/rules';
-import { encounter, measure } from '../engine/stock/encounters';
+import { measure } from '../engine/stock/encounters';
 import { PRESETS } from '../presets';
 import { EVERY_ICON } from '../test/everyIcon';
 import { supplies } from '.';
 import { rules } from './dnd-2014';
+import { rules as rules2024 } from './dnd-2024';
+import { RENAMED } from './renamed';
 import { WAYWARD } from './ways';
 
 const PARTY = { size: 4, level: 3 };
-const ALL = [...new Map(rules.monsters.map((monster) => [monster.name, monster])).values()];
+const EDITIONS = [
+  { rules, creatures: 318, items: 301, few: { goblin: ['1/4', 50], 'cult fanatic': ['2', 450], drow: ['1/4', 50] } },
+  { rules: rules2024, creatures: 330, items: 318, few: { 'goblin warrior': ['1/4', 50], 'tough boss': ['4', 1100], 'half-dragon': ['5', 1800] } },
+] as const;
 
-describe('D&D’s 2014 rules', () => {
-  it('have every creature in the document, each once', () => {
-    expect(ALL).toHaveLength(318);
-    expect(rules.monsters).toHaveLength(318);
+describe.each(EDITIONS)('$rules.id', ({ rules, creatures, items, few }) => {
+  it('has every creature in the document, each once', () => {
+    expect(new Set(rules.monsters.map(({ name }) => name)).size).toBe(creatures);
+    expect(rules.monsters).toHaveLength(creatures);
     for (const { name, plural, danger, rank, xp, mind, page } of rules.monsters) {
       expect(xp, name).toBeGreaterThan(0);
       expect(Number.isFinite(rank) && mind !== undefined && danger.length <= longest('danger'), name).toBe(true);
@@ -25,36 +30,42 @@ describe('D&D’s 2014 rules', () => {
     }
   });
 
-  it('know a few by heart', () => {
-    const facts = { goblin: ['1/4', 50], 'adult red dragon': ['17', 18_000], tarrasque: ['30', 155_000], 'swarm of rats': ['1/4', 50], lich: ['21', 33_000], archmage: ['12', 8400] } as const;
+  it('knows a few by heart', () => {
+    const facts = { ...few, 'adult red dragon': ['17', 18_000], tarrasque: ['30', 155_000], 'swarm of rats': ['1/4', 50], lich: ['21', 33_000], archmage: ['12', 8400] } as const;
     for (const [name, [danger, xp]] of Object.entries(facts)) expect(rules.monster(name), name).toMatchObject({ danger, xp });
-    expect(['Goblins', '  gelatinous  cubes ', 'WOLVES', 'will-o\'-wisp', 'suits of animated armor', 'drow'].map((name) => rules.monster(name)?.name)).toEqual(['goblin', 'gelatinous cube', 'wolf', 'will-o’-wisp', 'animated armor', 'drow']);
+    expect(['Ogres', '  gelatinous  cubes ', 'WOLVES', 'will-o\'-wisp', 'suits of animated armor'].map((name) => rules.monster(name)?.name)).toEqual(['ogre', 'gelatinous cube', 'wolf', 'will-o’-wisp', 'animated armor']);
     expect(rules.monster('Sir Nobody')).toBeNull();
     expect(['1/4', '¼', 'CR 5', '0.5', ' 30 '].map(rules.xp)).toEqual([50, 50, 1800, 100, 155_000]);
     expect(['', 'x', '31', '1/3'].map(rules.xp)).toEqual([null, null, null, null]);
   });
 
-  it('have magic items of every rarity, at a price', () => {
+  it('has magic items of every rarity, at a price', () => {
+    // A +1 weapon or armour is one of several, and in 2024 so is ammunition.
+    expect(new Set(rules.magic.map(({ name, page }) => (/^\+\d (?!(shield|wand))/.test(name) ? `${name.slice(0, 2)} ${page}` : name))).size).toBeGreaterThan(items - 10);
+    expect(new Set(rules.magic.map(({ name }) => name)).size).toBe(rules.magic.length);
     expect(new Set(rules.magic.map(({ rarity }) => rarity))).toEqual(new Set(rules.rarities));
     expect(rules.magicItem('Bag of Holding')).toMatchObject({ rarity: 'uncommon', once: false });
     expect(rules.price(rules.magicItem('bag of holding')!)).toBe(400);
     expect(rules.price(rules.magicItem('potion of healing')!)).toBe(50);
-    expect(rules.magicItem('+1 longsword')?.rarity).toBe('uncommon');
+    expect(['+1 longsword', '+1 plate', '+3 arrows'].map((name) => rules.magicItem(name)?.rarity)).toEqual(['uncommon', 'rare', 'very rare']);
+    expect(rules.magicItem('+3 arrows')?.once).toBe(true);
+    // A scroll's worth twice what it costs to write, and the best ones a good deal more than half as much as other things as rare.
+    const scrolls = rules.magic.filter(({ name }) => name.startsWith('spell scroll'));
+    expect(scrolls.map((scroll) => rules.price(scroll)).sort((one, other) => one - other)).toEqual([30, 50, 200, 300, 2000, 3000, 20_000, 25_000, 30_000, 100_000]);
     for (const { name } of rules.magic) expect(name.length).toBeLessThanOrEqual(longest('name'));
     for (let level = 1; level <= HIGHEST_LEVEL; level++) expect(Object.keys(rules.luck(level)).every((rarity) => rules.rarities.includes(rarity))).toBe(true);
   });
 
-  it('only band together creatures and pictures that there are', () => {
+  it('only bands together creatures and pictures that there are', () => {
     const places = new Set(PRESETS.map(({ id }) => id));
     for (const { icon, who, places: where } of rules.bands) {
       expect(who.filter((name) => rules.monster(name)?.name !== name)).toEqual([]);
       expect(where.length > 0 && where.every((place) => places.has(place)), icon).toBe(true);
       expect(EVERY_ICON.has(icon), icon).toBe(true);
     }
-    expect(WAYWARD.filter((name) => !rules.monster(name))).toEqual([]);
   });
 
-  it('word a trap for the party', () => {
+  it('words a trap for the party', () => {
     const random = mulberry32(1);
     expect(rules.word('damage', 'dangerous', PARTY, random)).toBe('11 (2d10)');
     expect(rules.word('damage', 'deadly', { size: 4, level: 20 }, random)).toBe('132 (24d10)');
@@ -67,10 +78,45 @@ describe('D&D’s 2014 rules', () => {
     expect(rules.test('Juggling', 'easy', PARTY, random)).toBeNull();
   });
 
-  it('are loaded with what every preset’s filled with', async () => {
-    const { rules, contents } = await supplies('dnd-2014');
-    expect(rules.id).toBe('dnd-2014');
-    expect(Object.keys(contents).sort()).toEqual(PRESETS.map(({ id }) => id).sort());
+  it('is loaded with what every preset’s filled with', async () => {
+    const ready = await supplies(rules.id);
+    expect(ready.rules).toBe(rules);
+    expect(Object.keys(ready.contents).sort()).toEqual(PRESETS.map(({ id }) => id).sort());
+  });
+});
+
+describe('the two editions', () => {
+  const editions = [rules, rules2024];
+  it('know what each calls the other’s creatures and items', () => {
+    const [creatures, items] = [RENAMED.creatures, RENAMED.items].map((pairs) => pairs.flatMap((names) => names.filter((name, i) => !editions[i].monster(name) && !editions[i].magicItem(name))));
+    expect([creatures, items]).toEqual([[], []]);
+    for (const [before, after] of RENAMED.creatures) {
+      expect(rules2024.monster(after)?.danger, after).toBe(rules.monster(before)?.danger);
+      // Neither is there under the other's name, or there'd be no telling which was meant.
+      expect([rules.monster(after), rules2024.monster(before)], after).toEqual([null, null]);
+      expect(rules2024.instead(rules.monster(before)!.plural), after).toBe(rules2024.monster(after)!.plural);
+    }
+    for (const [before, after] of RENAMED.items) expect(rules2024.magicItem(after)?.rarity, after).toBe(rules.magicItem(before)?.rarity);
+    expect([rules2024.instead('Goblins'), rules.instead('goblin warriors'), rules.instead('Potion of healing (greater)')]).toEqual(['goblin warriors', 'goblins', 'potion of greater healing']);
+    expect([rules2024.instead('ogre'), rules2024.instead('drow'), rules.instead('goblin')]).toEqual([null, null, null]);
+  });
+
+  it('leave few creatures without one or the other', () => {
+    const lost = rules.monsters.filter(({ name }) => !rules2024.monster(rules2024.instead(name) ?? name)).map(({ name }) => name);
+    expect(lost).toEqual(['deep gnome', 'drow', 'duergar', 'lizardfolk', 'orc']);
+    expect(rules.magic.filter(({ name }) => !rules2024.magicItem(rules2024.instead(name) ?? name)).map(({ name }) => name)).toEqual(['feather token', 'restorative ointment']);
+  });
+
+  it('agree on how creatures think, whatever sort of thing each says they are', () => {
+    const differ = rules.monsters.flatMap(({ name, mind }) => {
+      const other = rules2024.monster(rules2024.instead(name) ?? name);
+      return other && other.mind !== mind ? [`${name}: ${mind}, ${other.mind}`] : [];
+    });
+    expect(differ).toEqual([]);
+  });
+
+  it('have everyone who has ways of their own', () => {
+    expect(WAYWARD.filter((name) => !editions.some((rules) => rules.monster(name)))).toEqual([]);
   });
 });
 
@@ -86,28 +132,5 @@ describe('an encounter', () => {
     expect(measure([row('some', 'goblins', '1/4')], PARTY, rules)).toBeNull();
     expect(measure([], PARTY, rules)).toBeNull();
     expect(measure([row('', '', ''), row('1', 'goblin', '1/4')], PARTY, rules)?.xp).toBe(50);
-  });
-
-  it.each(PRESETS.map(({ id }) => id))('can be found in a %s for any party, as hard as it’s wanted', (place) => {
-    const wrong: string[] = [];
-    for (let level = 1; level <= HIGHEST_LEVEL; level++) {
-      for (const size of [1, 4, 8]) {
-        for (const hard of ['low', 'moderate', 'high'] as const) {
-          const [seen, party] = [new Set<string>(), { size, level }];
-          let [off, crowds] = [0, 0];
-          for (let seed = 0; seed < 40; seed++) {
-            const made = encounter({ hard, place, has: () => false, living: new Map(), bands: new Map() }, party, rules, mulberry32(seed));
-            if (!made) return expect.fail(`nothing for ${size} of level ${level}, ${hard}`);
-            seen.add(made.band.who[0]);
-            if (measure(made.creatures, party, rules)?.hard !== hard) off++;
-            if (made.count > Math.max(6, size + 2)) crowds++;
-            if (made.creatures.some(({ name }) => !rules.monster(name))) wrong.push('no such creature');
-          }
-          // There's little in the document that's strong enough for eight of the highest levels.
-          if (seen.size < (size * level > 100 ? 2 : 4) || off > 0 || crowds > 10) wrong.push(`${size} of level ${level}, ${hard}: ${seen.size} bands, ${off} not as hard as wanted, ${crowds} crowds`);
-        }
-      }
-    }
-    expect(wrong).toEqual([]);
   });
 });

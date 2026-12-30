@@ -3,9 +3,7 @@
  * Reference Document doesn't say where anything lives.
  */
 import type { Band } from '../../engine/rules';
-
-const band = (icon: string, places: string, who: string, more: Pick<Band, 'ground' | 'weight'> = {}): Band => ({ icon, places: places.split(' '), who: who.split(', '), ...more });
-
+import { band } from '../dnd';
 
 export const BANDS: readonly Band[] = [
   // Raiders and outlaws

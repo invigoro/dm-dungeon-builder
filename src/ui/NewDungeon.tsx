@@ -1,14 +1,15 @@
 import { useEffect, useId, useState } from 'react';
-import { LONGEST, newDungeon, SIZES, type Dungeon } from '../engine/dungeon';
+import { LONGEST, newDungeon, SIZES, type Dungeon, type Rules } from '../engine/dungeon';
 import { generate } from '../engine/generate/generate';
 import type { Preset } from '../engine/generate/settings';
-import { readParty } from '../engine/read';
+import { readParty, readRules } from '../engine/read';
 import { fill } from '../engine/stock/stock';
 import type { GridKind } from '../engine/topology/topology';
 import { randomSeed } from '../kit/rng';
 import { load, store } from '../kit/storage';
 import { PRESETS } from '../presets';
 import { supplies } from '../rules';
+import { RULES_NAMES } from '../rules/names';
 import { IconCredit } from './IconCredit';
 import { iconMask } from './IconPicker';
 import { PartyFields } from './PartyFields';
@@ -23,8 +24,10 @@ const KINDS: readonly { kind: GridKind; name: string; says: string }[] = [
   { kind: 'hex', name: 'Hexes', says: 'for caves and open country' },
 ];
 
-/** Where the party's remembered, as it's likely to be the same one next time. */
-const PARTY = 'party';
+/** Where the party and the rules are remembered, as they're likely to be the same next time. */
+const [PARTY, RULES_USED] = ['party', 'rules'];
+/** What there is to choose from so far. */
+const CHOICES = ['dnd-2014', 'dnd-2024'] as const satisfies readonly Rules[];
 
 /** Starting a dungeon: what to generate, if anything, its title, its grid, and how big its first level is. */
 export function NewDungeon({ onStart }: { onStart(dungeon: Dungeon): void }) {
@@ -36,11 +39,13 @@ export function NewDungeon({ onStart }: { onStart(dungeon: Dungeon): void }) {
   const [size, setSize] = useState<Size | null>({ width: SIZES[0].size, height: SIZES[0].size });
   const [filling, setFilling] = useState(true);
   const [party, setParty] = useState(() => readParty(load(PARTY)));
+  const [rules, setRules] = useState(() => readRules(load(RULES_USED)));
   const { tables } = useTables();
   useEffect(() => store(PARTY, party), [party]);
+  useEffect(() => store(RULES_USED, rules), [rules]);
 
   async function start(size: Size) {
-    const dungeon = newDungeon({ title: title.trim(), kind, party, ...size });
+    const dungeon = newDungeon({ title: title.trim(), kind, rules, party, ...size });
     if (!preset) return onStart(dungeon);
     const level = generate({ ...dungeon.levels[0], name: preset.name }, { preset, seed: randomSeed() });
     // If the rules can't be fetched, it opens with nothing in it, and can be filled there.
@@ -94,6 +99,16 @@ export function NewDungeon({ onStart }: { onStart(dungeon: Dungeon): void }) {
         )}
         <span>{preset ? 'for' : 'For'}</span>
         <PartyFields party={party} onChange={setParty} />
+      </div>
+      <div className="row">
+        <label htmlFor={`${id}-rules`}>Rules</label>
+        <select id={`${id}-rules`} value={rules} onChange={(event) => setRules(event.target.value as Rules)}>
+          {CHOICES.map((each) => (
+            <option key={each} value={each}>
+              {RULES_NAMES[each]}
+            </option>
+          ))}
+        </select>
       </div>
       <SizePicker cells={kind === 'hex' ? 'hexes' : 'squares'} onPick={setSize}>
         <button type="submit" className="primary" disabled={!size}>
