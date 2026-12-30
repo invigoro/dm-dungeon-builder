@@ -9,7 +9,10 @@ Dungeon Builder (repo `invigoro/dm-dungeon-builder`) lets a game master generate
 one, and fill it with encounters, traps, puzzles and loot. Only the game master sees it. It's a
 static site for GitHub Pages, and everything runs in the browser.
 
-The name is a placeholder until Tim picks one. It's in `src/kit/site.ts`, `index.html`,
+**The repository is private** until the site is mostly ready to publish. Tim will decide when, and
+choose the name and subdomain then, so don't raise them before.
+
+The name is a placeholder until then. It's in `src/kit/site.ts`, `index.html`,
 `package.json`, the README and docs/PLAN.md. Never put it in storage keys, database names or link
 formats, so that a new name loses nobody's dungeons.
 
@@ -55,6 +58,9 @@ docs/PLAN.md has the full layout, and marks what exists. The rules behind it:
 - **Squares and hexes:** nothing outside `engine/topology/` may assume a cell has four sides, or do
   its own arithmetic on neighbours, edges or corners. Tests of the engine run on both.
 - **Presets are data.** A new kind of dungeon should need a file of its own and no new code.
+- **Rules are data too.** The engine never assumes D&D: creatures, items, difficulty and the words
+  for them come from the dungeon's rules (2014, 2024 or another game). A pin keeps its own copy of
+  what's put in it, so changing the rules never changes what's already placed.
 - **Every change to a dungeon** goes through the engine's edits, so that undo covers it.
 - **A dungeon stores its cells,** not a seed and changes. Improving a generator must never alter a
   dungeon that's already made.
@@ -76,9 +82,13 @@ open.
 
 ## Where content may come from
 
-- Creatures, magic items and encounter budgets come only from the SRD named in docs/PLAN.md, which
-  is CC BY 4.0. Its attribution goes on the site and in SOURCES.md, word for word.
-- Treasure tables, room descriptions and everything else are written for this site. Never copy or
+- Creatures and magic items come only from the SRD of their own edition: 5.1 for 2014, 5.2.1 for
+  2024. Both are CC BY 4.0. The attribution for each one used goes on the site and in SOURCES.md,
+  word for word; docs/PLAN.md has both.
+- Only 5.2.1 says how hard an encounter is or what items are worth. docs/PLAN.md says what 2014 does
+  instead.
+- Treasure tables, which creatures suit which preset, room descriptions and everything else are
+  written for this site. Never copy or
   closely follow the Dungeon Master's Guide or any other book that isn't free to use.
 - Never commit anything from Tim's own campaign. Tests and examples use made-up names.
 
@@ -107,7 +117,8 @@ open.
 ## Committing and pushing
 
 - **Commit and push to `main` without asking** whenever a coherent, tested step is done (not every
-  edit). Pushing to `main` deploys the site.
+  edit). While the repository is private, a push only tests and builds. Once it's public, pushing to
+  `main` deploys the site.
 - **Before each commit**, run `npm test` and `npm run build` (what CI runs) and make sure both pass.
   Never chain a commit after a pipe such as `vitest | grep`, because the pipeline takes grep's exit
   status and a red run can slip through.

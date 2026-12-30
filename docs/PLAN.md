@@ -14,8 +14,8 @@ changes two things:
 
 The site must be static, hosted on GitHub Pages, and everything runs in the browser.
 
-**Current phase:** Phase 0 (setup) is done. Phase 1 is next, once Tim has settled the
-[open questions](#open-questions).
+**Current phase:** Phase 0 (setup) is done. Phase 1 is next, when Tim says to start it. The
+repository stays private until the site is mostly ready to publish.
 
 ## What was asked for, and where it is
 
@@ -29,8 +29,10 @@ The site must be static, hosted on GitHub Pages, and everything runs in the brow
 | Links to Daedalus and Stele | [Sister sites](#sister-sites) | 3 |
 | Multiple levels | [Levels](#levels) | 4 |
 | Random loot, and custom loot | [Loot](#loot) | 5 |
-| Settings and presets for kinds of dungeon | [Presets](#presets) | 2, 6 |
-| Other features worth having | [Proposed extras](#proposed-extras) | 3 to 7 |
+| The 2014 rules, then 2024's, or neither | [Rules](#rules) | 5, 6 |
+| The game master's own creatures, encounters and loot | [Your own lists](#your-own-lists) | 6 |
+| Settings and presets for kinds of dungeon | [Presets](#presets) | 2, 7 |
+| Other features worth having | [Proposed extras](#proposed-extras) | 3 to 8 |
 
 ## The dungeon
 
@@ -99,7 +101,7 @@ are for, what to stock them with, and which Stele material its inscriptions use.
 one file.
 
 - **Phase 2, one for each layout:** dungeon, castle, cave, labyrinth, forest.
-- **Phase 6:** underground volcano, docks, crypt, temple, sewers, mine, wizard's tower, ship,
+- **Phase 7:** underground volcano, docks, crypt, temple, sewers, mine, wizard's tower, ship,
   ruins, underworld.
 - **The game master's own:** any preset's settings can be changed and kept under a new name.
 
@@ -156,8 +158,8 @@ Both formats below were tested against each site's own code on 2026-12-29.
 
 - **Make it in Daedalus:** a puzzle pin picks a kind (turning discs, word guess, maze, trapped
   floor, pedestals, cipher, braziers) and opens the maker with the pin's title and introduction
-  already in. All seven kinds accept a link holding only those. A trapped floor (3 to 20 squares a side)
-  or a maze (4 to 30) can also open at the room's own size.
+  already in. All seven kinds accept a link holding only those. A trapped floor (3 to 20 squares a
+  side) or a maze (4 to 30) can also open at the room's own size.
 - **Bring it back:** the game master pastes the puzzle's links into the pin. The maker link opens it
   to change, and the player link is there to copy at the table. The pin reads the title and kind
   from the link.
@@ -189,24 +191,93 @@ this one depends on it.
   be used alone, or mixed into the random loot.
 - **A tally** shows the gold and magic items on each level, and in the whole dungeon.
 
-### Where it comes from
+## Rules
 
-The **System Reference Document 5.2.1** is free to use under CC BY 4.0, with a set attribution. Its
-PDF was checked on 2026-12-29:
+Each dungeon says which rules it's for: **D&D 2014**, **D&D 2024**, or **another game**. Phase 5
+builds the first, and Phase 6 the rest. New dungeons start with whichever was used last.
 
-- **It has** magic items with their rarities, values by rarity, monsters with their CR and XP,
-  example traps, and an XP budget for each character by level.
-- **It doesn't have** random treasure tables. Those are in the Dungeon Master's Guide, which isn't
-  free to use. So the tables here are written from scratch, and must not be copied from it.
-- **Credit:** once anything from it is used, the site and SOURCES.md must both say, word for word:
+The rules decide only four things: the creatures and magic items on offer, how an encounter's
+difficulty is worked out, which numbers a pin asks for (CR, XP, DC), and what money is called. The
+map, its generated shape, rooms, pins and levels are the same for any game.
 
-  > This work includes material from the System Reference Document 5.2.1 ("SRD 5.2.1") by Wizards of
-  > the Coast LLC, available at https://www.dndbeyond.com/srd. The SRD 5.2.1 is licensed under the
-  > Creative Commons Attribution 4.0 International License, available at
-  > https://creativecommons.org/licenses/by/4.0/legalcode.
+- **A set of rules is data,** as a preset is. The engine never assumes D&D.
+- **A dungeon names its rules from Phase 1,** before anything uses them, so that dungeons made early
+  still open.
+- **A pin keeps its own copy** of what's put in it: the creature's name and numbers, not a link to a
+  list. So changing the rules, or a list, never changes a dungeon that's already filled.
 
-  It asks for no other attribution to Wizards of the Coast. The site may say "compatible with fifth
-  edition" or "5E compatible".
+### Changing a dungeon's rules
+
+- What's already there stays, and anything new comes from the new rules.
+- The page then lists each creature and item the new rules have under the same name, to swap one at
+  a time or all at once, and those they don't have, to keep or replace. Undo puts it all back.
+
+### Another game
+
+- No D&D creatures, magic items, CR or XP appear anywhere. Encounters and loot come only from the
+  game master's own lists.
+- A trap's or challenge's difficulty is a line of text rather than a DC.
+- Money has whatever name the game master gives it.
+- With no lists yet, rolling places a pin of the right kind with nothing in it, to fill in.
+
+### Your own lists
+
+The game master can give a list of creatures, whole encounters ("three wolves and their
+huntsman") or loot, and rolling picks from it. Lists work with any rules: beside D&D's own creatures
+and items, or instead of them.
+
+- **Quick to make:** paste one to a line, and it works. Nothing else is needed.
+- **More, if it's wanted:** how dangerous it is (low, moderate or high), how many appear, its value,
+  how often it comes up, which presets it suits, and a note such as a page number. These can be
+  typed, or come from a spreadsheet saved as CSV.
+- **With D&D's rules,** a creature can have a CR, so its encounters are measured like any other.
+- **Kept in the browser** by name, exported and imported as files. A dungeon's file carries the
+  lists it uses, so it still rolls in another browser.
+
+The [custom tables](#loot) from Phase 5 are lists of loot too, so Phase 6 builds on them rather than
+beside them.
+
+### What D&D's free rules hold
+
+Each edition has a **System Reference Document** (SRD), free to use under CC BY 4.0. Both PDFs were
+checked on 2026-12-29:
+
+| | 2014: SRD 5.1 | 2024: SRD 5.2.1 |
+| --- | --- | --- |
+| Creatures, with CR and XP | about 320 | about 330 |
+| Magic items, with a rarity | about 240 | about 250 |
+| Example traps | yes | yes |
+| What items are worth, by rarity | **no** | yes |
+| How hard an encounter is | **no** | yes, an XP budget by level |
+| Random treasure tables | **no** | **no** |
+| Which creatures live where | **no** | **no** |
+
+What's missing shapes the work:
+
+- **Difficulty in 2014** can't use that edition's own method, which is in books that aren't free to
+  use. Both editions give the same XP at every CR that appears in both, so 2014's encounters are
+  measured against 2024's budget, and the page says so. It adds up XP plainly, so a big group of
+  weak creatures may be harder than it says.
+- **Treasure tables,** and **what a magic item is worth in 2014,** are written from scratch. They
+  must not be copied from the Dungeon Master's Guide.
+- **Which creatures suit which preset** is written by hand, once for each edition, as their creatures
+  differ.
+
+**Credit:** once anything from a document is used, the site and SOURCES.md must both carry its
+statement, word for word. Phase 5 needs both, as it takes its difficulty from the second.
+
+> This work includes material taken from the System Reference Document 5.1 ("SRD 5.1") by Wizards of
+> the Coast LLC and available at https://dnd.wizards.com/resources/systems-reference-document. The
+> SRD 5.1 is licensed under the Creative Commons Attribution 4.0 International License available at
+> https://creativecommons.org/licenses/by/4.0/legalcode.
+
+> This work includes material from the System Reference Document 5.2.1 ("SRD 5.2.1") by Wizards of
+> the Coast LLC, available at https://www.dndbeyond.com/srd. The SRD 5.2.1 is licensed under the
+> Creative Commons Attribution 4.0 International License, available at
+> https://creativecommons.org/licenses/by/4.0/legalcode.
+
+Both ask for no other attribution to Wizards of the Coast. The site may say "compatible with fifth
+edition" or "5E compatible".
 
 ## Saving
 
@@ -229,14 +300,14 @@ the work. The rest wait in the backlog for Tim to choose.
 
 **In the phases:**
 
-1. **At the table** (Phase 7): a mode for running the game, where nothing can be moved by accident.
+1. **At the table** (Phase 8): a mode for running the game, where nothing can be moved by accident.
    Tick off pins as cleared, sprung or looted, mark rooms as explored, and keep a party marker. It
    resets for another group.
-2. **Print it** (Phase 7): the map and its room key, laid out as a published adventure.
-3. **A map for the players** (Phase 7): a picture with no pins, numbers or secret doors, at a set
+2. **Print it** (Phase 8): the map and its room key, laid out as a published adventure.
+3. **A map for the players** (Phase 8): a picture with no pins, numbers or secret doors, at a set
    number of pixels to a square, so it lines up in Roll20 or Foundry.
 4. **How hard is it?** (Phase 5): give the party's size and level, and each encounter says low,
-   moderate or high, from the SRD's XP budget. Creatures come from the SRD or are typed in.
+   moderate or high. [Rules](#rules) says how it's worked out.
 5. **Dungeon check** (Phase 3): warns of rooms that can't be reached, stairs that lead nowhere, a
    puzzle with no link, and a key locked behind its own door.
 
@@ -260,13 +331,17 @@ the work. The rest wait in the backlog for Tim to choose.
 - **Vite + React + TypeScript**, set up as Daedalus is, with **Vitest** and **Testing Library**.
 - **Node 24**, pinned in `.nvmrc`. Anything from 22.12 up works.
 - **No other libraries** in the site itself. `fake-indexeddb` joins the tests in Phase 1.
-- [`deploy.yml`](../.github/workflows/deploy.yml) tests, builds and deploys every push to `main`.
-  [`test.yml`](../.github/workflows/test.yml) runs the same checks on other branches.
-- **Before it can go live,** in this order:
-  1. Make the repository public, unless the account has a paid plan.
-  2. Set Settings → Pages → Source to GitHub Actions.
-  3. Push to `main`.
-  4. Set the custom domain, with a CNAME record pointing at `invigoro.github.io`.
+- [`deploy.yml`](../.github/workflows/deploy.yml) tests and builds every push to `main`, and
+  deploys it if the repository is public. [`test.yml`](../.github/workflows/test.yml) runs the same
+  checks on other branches.
+- **Private for now.** Tim will make the repository public, and choose the name and the subdomain,
+  once the site is mostly ready to publish. Until then it runs locally, with `npm run dev`.
+- **Going live,** in this order:
+  1. Settle the name, and put it in the places the dungeon-dev skill lists.
+  2. Make the repository public.
+  3. Set Settings → Pages → Source to GitHub Actions.
+  4. Push to `main`, or run the deploy workflow by hand.
+  5. Set the custom domain, with a CNAME record pointing at `invigoro.github.io`.
 - **Fully static.** Nothing is sent anywhere.
 
 ## Project layout
@@ -293,7 +368,7 @@ src/
     generate/                 a file for each step, and each layout
     stock/ · loot/            filling rooms; loot tables and dice
   presets/                    a file for each preset, and the list of them
-  srd/                        creatures and magic items, loaded only when needed
+  rules/                      a folder for each set of rules, loaded only when needed; your own lists
   sisters/                    links to Daedalus and Stele
   ui/
     Home.tsx · Site.tsx       • the home page and its frame
@@ -306,11 +381,11 @@ src/
 Each phase ends with something usable, and is tested on a phone's width as well as a desktop.
 
 **Phase 0: Setup.** *(done. The kit, the icon scripts and the picture picker are copies of
-Daedalus's, with their tests. The site has a placeholder home page. Not yet pushed or live: see
+Daedalus's, with their tests. The site has a placeholder home page. It isn't live, by choice: see
 [Stack and hosting](#stack-and-hosting).)*
 
 **Phase 1: Draw a dungeon.**
-- Both topologies, the dungeon's data, and every edit with undo and redo.
+- Both topologies, the dungeon's data (its rules named in it), and every edit with undo and redo.
 - The map: pan, zoom, paint, walls, doors, and rooms with names and notes.
 - Saving, the list of dungeons on the home page, and files.
 - *Done when* a level with ten rooms can be drawn by hand, in squares and in hexes, closed, and
@@ -335,27 +410,40 @@ Daedalus's, with their tests. The site has a placeholder home page. Not yet push
 - *Done when* a castle, its cellars and the cave below can be walked by their stairs.
 
 **Phase 5: Stock it.**
+- D&D 2014's rules, as the first set of rules, kept apart from the engine as [Rules](#rules) says.
 - Random and custom loot, tables, and the tally.
 - Creatures, how hard an encounter is, traps and challenges.
+- The credit for both SRDs, on the site and in SOURCES.md.
 - *Done when* one click gives a generated level that could be run that night, and the game
   master's own loot table feeds it.
 
-**Phase 6: More places.**
-- The other ten presets, and presets of the game master's own.
+**Phase 6: Choose the rules.**
+- D&D 2024's creatures, magic items and item values, and which of them suit each preset so far.
+- Another game: no D&D anywhere, its own word for money, and plain text for difficulty.
+- The game master's own lists of creatures, encounters and loot: pasted, typed or from CSV, used
+  beside D&D's or instead of them.
+- Changing a dungeon's rules, with swaps by name.
+- *Done when* one dungeon can be stocked under 2014, changed to 2024 and back with nothing lost; and
+  a dungeon for a game that isn't D&D can be stocked from two pasted lists, with no D&D words left
+  on the page.
 
-**Phase 7: At the table.**
+**Phase 7: More places.**
+- The other ten presets, each stocked for both editions, and presets of the game master's own.
+
+**Phase 8: At the table.**
 - Running mode, printing, and the players' map.
 - *Done when* it has run a real session.
 
 **Why this order:** drawing comes before generating because the map, its data and undo are needed by
-both. Levels are in the data from Phase 1, so Phase 4 is mostly pages. If pins matter to you sooner
-than generating, Phases 2 and 3 can swap.
+both. Levels are in the data from Phase 1, so Phase 4 is mostly pages. Rules come straight after
+stocking, before the ten other presets, so that each preset is stocked for both editions once rather
+than gone back over. If pins matter sooner than generating, Phases 2 and 3 can swap.
 
 ## Risks
 
 - **Generated dungeons that feel samey.** Layout alone won't fix this. What makes a room
   memorable is its purpose and contents, so presets need well-written tables, and that's
-  most of the work in Phases 5 and 6.
+  most of the work in Phases 5 to 7. Two editions make it larger.
 - **Hexes doubling the work.** Rectangular rooms look ragged on hexes, so hex rooms are grown from
   their middles instead. Packed rooms suit hexes worst, and may be left out for them.
 - **Big levels on a phone.** Phase 1 measures a 100 by 100 level before anything's built on it.
@@ -365,23 +453,26 @@ than generating, Phases 2 and 3 can swap.
 
 ## Decisions
 
-Made while planning. Any can be changed before Phase 1.
+Made while planning, or by Tim where it says so.
 
 - **The dungeon is stored, not its seed.** Daedalus keeps a seed and changes, which suits a maze.
   Here, almost everything ends up changed, and an improved generator would otherwise alter old
   dungeons.
 - **Square and hex from the start,** in the engine.
 - **No player links.** A picture for the players is enough.
-- **Fifth edition's numbers, kept apart.** The map, pins and loot work for any game. Only the
-  creatures, magic items and difficulty come from the SRD.
+- **D&D 2014 first** (Tim, 2026-12-29), then a choice of 2014, 2024 or another game with lists of the
+  game master's own, as a phase of its own.
+- **Rules kept apart from everything else,** so that a game that isn't D&D is a full choice rather
+  than D&D with parts missing.
+- **"Dungeon Builder" for now, and private** (Tim, 2026-12-29). The name, the subdomain and going
+  public wait until the site is mostly ready to publish.
 
 ## Open questions
 
-1. **The name.** The siblings have names from old stories; this one is only called Dungeon Builder
-   until Tim picks. *Suggested:* **Knossos**, the palace where Daedalus built the Labyrinth. Others:
-   **Avernus**, the way down to the underworld, though D&D uses it too; **Oubliette**, a forgotten
-   dungeon cell; **Hypogeum**, an underground chamber.
-2. **Which rules?** *Suggested:* the 2024 rules, SRD 5.2.1. The 2014 rules' SRD 5.1 is free to use
-   too, but creatures and encounter maths differ.
-3. **Generating or pins first,** after drawing? *Suggested:* generating, as planned.
-4. **Which extras?** Five are planned in. Any could be dropped, or swapped for one in the backlog.
+None of these holds up Phase 1.
+
+1. **Generating or pins first,** after drawing? Planned as generating, unless Tim says otherwise.
+2. **Which extras?** Five are planned in. Any could be dropped, or swapped for one in the backlog.
+3. **The name,** when it's time to publish. Suggested so far: **Knossos**, the palace where Daedalus
+   built the Labyrinth; **Avernus**, the way down to the underworld, though D&D uses it too;
+   **Oubliette**, a forgotten dungeon cell; **Hypogeum**, an underground chamber.

@@ -28,6 +28,7 @@ The pictures are written to `public/icons/` before every dev server and build, f
 `@iconify-json/game-icons` and `@iconify-json/fa7-solid` packages. [SOURCES.md](SOURCES.md) says
 where they come from, how each is credited, and how to update them.
 
-Every push to `main` runs the tests, builds the site and deploys it to GitHub Pages
-([`.github/workflows/deploy.yml`](.github/workflows/deploy.yml)). Pushes to other branches run the
-tests and the build without deploying ([`.github/workflows/test.yml`](.github/workflows/test.yml)).
+Every push to `main` runs the tests and builds the site, and once the repository is public, deploys
+it to GitHub Pages ([`.github/workflows/deploy.yml`](.github/workflows/deploy.yml)). Pushes to other
+branches run the tests and the build without deploying
+([`.github/workflows/test.yml`](.github/workflows/test.yml)).
