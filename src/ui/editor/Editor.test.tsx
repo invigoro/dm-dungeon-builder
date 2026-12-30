@@ -277,6 +277,17 @@ describe('generating', () => {
     for (const cell of corner) expect(dungeon.levels[0].ground[cell]).not.toBe(0);
   });
 
+  it('saves what’s waiting when it’s closed, and says nothing to a page that’s gone', async () => {
+    const dungeon = newDungeon({ title: 'The drowned mill', width: 12 });
+    const { saved } = await open('square', dungeon);
+    fireEvent.change(screen.getByLabelText('The dungeon’s title'), { target: { value: 'The drowned milk' } });
+    const saving = saved();
+    // Any word of it now would fail, as there's no window to put it in.
+    vi.stubGlobal('window', undefined);
+    await saving;
+    expect((await entry(dungeon.id))?.title).toBe('The drowned milk');
+  });
+
   it('puts the way in where it’s clicked, and says what can’t be reached from it', async () => {
     const { drag, at } = await open();
     drag(at(1, 1), at(2, 2));

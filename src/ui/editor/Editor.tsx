@@ -141,7 +141,9 @@ export function Editor({ dungeon: opened, last, onOpen, onReload }: EditorProps)
   // Saving
 
   const [saving, setSaving] = useState<Saving>('saved');
-  const [saver] = useState(() => createSaver(last, setSaving));
+  // Closing it saves what's waiting, which can finish after it's gone from the page.
+  const closed = useRef(false);
+  const [saver] = useState(() => createSaver(last, (saving) => closed.current || setSaving(saving)));
   const sent = useRef(last === null ? null : opened);
   useEffect(() => {
     if (sent.current === dungeon) return;
@@ -149,9 +151,11 @@ export function Editor({ dungeon: opened, last, onOpen, onReload }: EditorProps)
     saver.change(dungeon);
   }, [saver, dungeon]);
   useEffect(() => {
+    closed.current = false;
     const leaving = () => void (document.visibilityState === 'hidden' && saver.now());
     document.addEventListener('visibilitychange', leaving);
     return () => {
+      closed.current = true;
       document.removeEventListener('visibilitychange', leaving);
       void saver.now();
     };

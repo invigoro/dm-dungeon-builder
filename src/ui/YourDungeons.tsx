@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type ChangeEvent } from 'react';
+import { useCallback, useEffect, useRef, useState, type ChangeEvent } from 'react';
 import { readDungeon } from '../engine/read';
 import { download } from '../kit/files';
 import { addAll, entries, exportFile, forget, readExport, tableShelf, type Entry } from '../kit/library';
@@ -19,14 +19,16 @@ export function YourDungeons() {
   const [said, setSaid] = useState('');
   const { tables } = useTables();
 
-  const refresh = useCallback(
-    () =>
-      entries().then(setKept, () => {
-        setKept(null);
-      }),
-    [],
-  );
-  useEffect(() => void refresh(), [refresh]);
+  const closed = useRef(false);
+  const refresh = useCallback(async () => {
+    const found = await entries().catch(() => null);
+    if (!closed.current) setKept(found);
+  }, []);
+  useEffect(() => {
+    closed.current = false;
+    void refresh();
+    return () => void (closed.current = true);
+  }, [refresh]);
 
   async function remove(entry: Entry) {
     setForgetting(null);
