@@ -3,9 +3,10 @@
  * started from and everywhere it's been, so that dragging back over a block makes it smaller again,
  * and the whole stroke is undone at once.
  */
-import { edgeCode, type Edge, type Ground, type Level, SOLID, withRooms } from './dungeon';
-import { addRoom, assignRoom, drawBlock, lock, newRoomId, paint, setEdges, setWayIn, type BlockOptions } from './edit';
+import { edgeCode, isDoor, type Edge, type Ground, type Level, SOLID, withRooms } from './dungeon';
+import { addPin, addRoom, assignRoom, drawBlock, lock, movePin, newPinId, newRoomId, paint, setEdges, setWayIn, toggleOpens, type BlockOptions } from './edit';
 import { areaRound } from './paths';
+import { pinAt, type Pin, type PinKind } from './pins';
 import { gridOf, type Grid } from './topology/grid';
 import { CELL, type Point } from './topology/topology';
 
@@ -23,10 +24,18 @@ export type Action =
   /** Marks out a block to reroll. That's done once the stroke's finished, as it's random. */
   | { tool: 'reroll' }
   /** Makes a cell the way in, or stops it being. */
-  | { tool: 'way-in' };
+  | { tool: 'way-in' }
+  /** Puts a new pin in a cell, or a copy of another. */
+  | { tool: 'pin'; from: PinKind | Pin }
+  /** Carries a pin to another cell. */
+  | { tool: 'move-pin'; pin: number }
+  /** Says a pin opens the door under it, or that it doesn't. */
+  | { tool: 'opens'; pin: number };
 
 /** The tools that are dragged from one corner of a block to another. */
 const BLOCKS: ReadonlySet<Action['tool']> = new Set(['block', 'lock', 'reroll']);
+/** The tools that act on the one cell where they're let go. */
+const SINGLE: ReadonlySet<Action['tool']> = new Set(['way-in', 'pin', 'move-pin']);
 
 export interface Stroke {
   action: Action;
@@ -59,6 +68,12 @@ export function edgeNear(level: Level, point: Point, dragging = false): number {
   return other >= 0 && level.ground[other] !== SOLID ? grid.edge(cell, side) : -1;
 }
 
+/** The door a point means, or -1. */
+export function doorNear(level: Level, point: Point): number {
+  const edge = edgeNear(level, point);
+  return edge >= 0 && isDoor(level.edges[edge]) ? edge : -1;
+}
+
 /** Points along the way from one to another, close enough that no cell between them is missed. */
 function* along(from: Point, to: Point): Generator<Point> {
   const steps = Math.max(1, Math.ceil(Math.hypot(to.x - from.x, to.y - from.y) / (CELL / 5)));
@@ -70,6 +85,10 @@ export function begin(level: Level, action: Action, at: Point): Stroke | null {
   const cell = gridOf(level).at(at);
   if (cell < 0) return null;
   const stroke: Stroke = { action, before: level, at, cells: [cell], edges: [], edge: 'none' };
+  if (action.tool === 'opens') {
+    const door = doorNear(level, at);
+    return door < 0 ? null : { ...stroke, edges: [door] };
+  }
   if (action.tool !== 'edge') return stroke;
   const edge = edgeNear(level, at);
   // It can start in the open, and catch the first edge it comes to.
@@ -81,10 +100,12 @@ export function begin(level: Level, action: Action, at: Point): Stroke | null {
 export function extend(stroke: Stroke, to: Point): Stroke {
   const grid: Grid = gridOf(stroke.before);
   const { tool } = stroke.action;
-  if (tool === 'area') return { ...stroke, at: to };
-  if (tool === 'way-in') {
+  if (tool === 'area' || tool === 'opens') return { ...stroke, at: to };
+  if (SINGLE.has(tool)) {
     const cell = grid.at(to);
-    return { ...stroke, at: to, cells: [cell < 0 ? stroke.cells[0] : cell] };
+    // There's one pin to a cell, so one that's being carried stops short of another.
+    const free = cell >= 0 && (tool === 'way-in' || !pinAt(stroke.before, cell));
+    return { ...stroke, at: to, cells: [free ? cell : stroke.cells[0]] };
   }
   if (BLOCKS.has(tool)) {
     const cell = grid.at(to);
@@ -101,26 +122,34 @@ export function extend(stroke: Stroke, to: Point): Stroke {
 /** The cells a block stroke covers. */
 export const blockOf = ({ before, cells }: Stroke): number[] => gridOf(before).block(cells[0], cells.at(-1)!);
 
-/** The level as the stroke leaves it, and the room it made, or 0. */
-export function finish(stroke: Stroke): { level: Level; room: number } {
+/** The level as the stroke leaves it, and the room or the pin it made, or 0. */
+export function finish(stroke: Stroke): { level: Level; room: number; pin: number } {
   const { action, before, cells, edges } = stroke;
-  const made = (level: Level) => ({ level, room: level.rooms.some((room) => room.id === newRoomId(before)) ? newRoomId(before) : 0 });
+  const made = (level: Level) => ({ level, room: level.rooms.some((room) => room.id === newRoomId(before)) ? newRoomId(before) : 0, pin: 0 });
   switch (action.tool) {
     case 'paint':
-      return { level: paint(before, cells, action.ground), room: 0 };
+      return { level: paint(before, cells, action.ground), room: 0, pin: 0 };
     case 'block':
       return made(drawBlock(before, blockOf(stroke), action));
     case 'edge':
-      return { level: setEdges(before, edges, stroke.edge), room: 0 };
+      return { level: setEdges(before, edges, stroke.edge), room: 0, pin: 0 };
     case 'area':
       return made(addRoom(before, areaRound(before, cells[0])));
     case 'assign':
-      return { level: assignRoom(before, cells, action.room), room: 0 };
+      return { level: assignRoom(before, cells, action.room), room: 0, pin: 0 };
     case 'lock':
-      return { level: lock(before, withRooms(before, blockOf(stroke)), action.locked), room: 0 };
+      return { level: lock(before, withRooms(before, blockOf(stroke)), action.locked), room: 0, pin: 0 };
     case 'way-in':
-      return { level: setWayIn(before, cells[0] === before.wayIn ? -1 : cells[0]), room: 0 };
+      return { level: setWayIn(before, cells[0] === before.wayIn ? -1 : cells[0]), room: 0, pin: 0 };
     case 'reroll':
-      return { level: before, room: 0 };
+      return { level: before, room: 0, pin: 0 };
+    case 'pin': {
+      const level = addPin(before, cells[0], action.from);
+      return { level, room: 0, pin: level === before ? 0 : newPinId(before) };
+    }
+    case 'move-pin':
+      return { level: movePin(before, action.pin, cells[0]), room: 0, pin: 0 };
+    case 'opens':
+      return { level: toggleOpens(before, action.pin, edges[0]), room: 0, pin: 0 };
   }
 }

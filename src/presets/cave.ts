@@ -8,6 +8,7 @@ export const cave: Preset = {
   icon: 'cave-entrance',
   layout: 'caverns',
   solid: 'rock',
+  material: 'slate',
   settings: { crowded: 45, loops: 35, rough: 50, smallest: 3, largest: 10, odd: 0, wide: 35, passage: 1, winding: 65, doors: 0, secret: 0 },
   wayIn: 'edge',
   doors: {},

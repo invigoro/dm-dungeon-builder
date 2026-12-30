@@ -8,6 +8,7 @@ export const castle: Preset = {
   icon: 'stone-tower',
   layout: 'packed',
   solid: 'grass',
+  material: 'limestone',
   settings: { crowded: 60, loops: 40, rough: 15, smallest: 3, largest: 8, odd: 0, wide: 50, passage: 2, winding: 0, doors: 90, secret: 15 },
   wayIn: 'edge',
   gate: 'portcullis',

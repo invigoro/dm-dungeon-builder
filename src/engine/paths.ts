@@ -33,9 +33,10 @@ type Ways = Pick<Level, 'kind' | 'width' | 'height' | 'ground' | 'edges'>;
 
 /**
  * How many steps it is on foot to each cell from another, or -1 to those that can't be reached. Water
- * too deep, lava and chasms can be reached, by standing at their edge, but not crossed.
+ * too deep, lava and chasms can be reached, by standing at their edge, but not crossed. Any `shut` edges
+ * can't be got through either.
  */
-export function stepsFrom(level: Ways, from: number, secrets = true): Int32Array {
+export function stepsFrom(level: Ways, from: number, secrets = true, shut?: ReadonlySet<number>): Int32Array {
   const grid = gridOf(level);
   const steps = new Int32Array(grid.cells).fill(-1);
   if (from < 0) return steps;
@@ -47,6 +48,7 @@ export function stepsFrom(level: Ways, from: number, secrets = true): Int32Array
       const next = grid.across(at, side);
       if (next < 0 || steps[next] >= 0 || level.ground[next] === SOLID) continue;
       const edge = level.edges[grid.edge(at, side)];
+      if (shut?.has(grid.edge(at, side))) continue;
       if (isShut(edge) || (!secrets && edge === SECRET)) continue;
       steps[next] = steps[at] + 1;
       line.push(next);

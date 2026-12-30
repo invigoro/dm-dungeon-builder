@@ -6,6 +6,7 @@
  * whatever it didn't touch, which is what makes undoing cheap.
  */
 import type { Settings } from './generate/settings';
+import type { Pin } from './pins';
 import { gridOf } from './topology/grid';
 import type { GridKind } from './topology/topology';
 
@@ -20,6 +21,10 @@ export const EDGES = ['none', 'wall', 'door', 'locked-door', 'barred-door', 'sec
 export type Edge = (typeof EDGES)[number];
 export const edgeCode = (edge: Edge) => EDGES.indexOf(edge);
 export const NONE = 0;
+/** What can be opened and shut, whatever it takes to. */
+export const DOORS: readonly Edge[] = ['door', 'locked-door', 'barred-door', 'secret-door', 'portcullis'];
+const DOOR_CODES = new Set(DOORS.map(edgeCode));
+export const isDoor = (code: number) => DOOR_CODES.has(code);
 
 /** The rules a dungeon is for. Nothing uses them until Phase 5, but every dungeon names them from the start. */
 export const RULES = ['dnd-2014', 'dnd-2024', 'other'] as const;
@@ -53,6 +58,8 @@ export interface Level {
   roomAt: Uint16Array;
   /** The rooms in the order they're numbered: the first is room 1. */
   rooms: readonly Room[];
+  /** What's been put on the map, in the order it was. */
+  pins: readonly Pin[];
   /** 1 for each cell that rerolling leaves alone, open or solid. Anything changed by hand is. */
   locked: Uint8Array;
   /** The cell the level's entered at, or -1. */
@@ -102,6 +109,7 @@ export function newLevel(kind: GridKind, width: number, height: number, name = '
     edges: new Uint8Array(grid.edges),
     roomAt: new Uint16Array(grid.cells),
     rooms: [],
+    pins: [],
     locked: new Uint8Array(grid.cells),
     wayIn: -1,
     recipe: null,

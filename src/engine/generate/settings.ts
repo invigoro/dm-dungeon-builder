@@ -96,6 +96,8 @@ export interface Preset {
   doors: Partial<Record<Edge, number>>;
   features: readonly Feature[];
   purposes: readonly Purpose[];
+  /** What its inscriptions are usually on: one of Stele's materials (sisters/stele.ts). */
+  material: string;
 }
 
 /** A preset's settings, with any changes made to them. */

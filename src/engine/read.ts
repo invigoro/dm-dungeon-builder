@@ -5,8 +5,10 @@
  */
 import { EDGES, GROUNDS, isId, LARGEST, LONGEST, MOST_LEVELS, MOST_ROOMS, NONE, RULES, SMALLEST, SOLID, type Dungeon, type Level, type Room, type Rules } from './dungeon';
 import { readSettings } from './generate/settings';
+import { BLANK, HARDNESS, isWebLink, LINKS, longest, MOST_DOORS, MOST_PINS, MOST_ROWS, PIN_KINDS, ROWS, type Pin, type PinKind } from './pins';
 import { gridOf } from './topology/grid';
 import { GRID_KINDS, type GridKind } from './topology/topology';
+import { isIconName } from '../kit/iconNames';
 
 /** Bumped only if the data changes so that older versions can't be read as they are. */
 const VERSION = 1;
@@ -47,7 +49,7 @@ export function writeDungeon(dungeon: Dungeon): unknown {
     id: dungeon.id,
     title: dungeon.title,
     rules: dungeon.rules,
-    levels: dungeon.levels.map(({ id, name, kind, width, height, scale, ground, edges, roomAt, rooms, locked, wayIn, recipe }) => ({
+    levels: dungeon.levels.map(({ id, name, kind, width, height, scale, ground, edges, roomAt, rooms, pins, locked, wayIn, recipe }) => ({
       id,
       name,
       kind,
@@ -60,6 +62,7 @@ export function writeDungeon(dungeon: Dungeon): unknown {
       edges: packRuns(edges),
       roomAt: packRuns(roomAt),
       rooms,
+      pins,
       locked: packRuns(locked),
       wayIn,
       recipe,
@@ -106,6 +109,53 @@ function readRooms(data: unknown): Room[] {
   return rooms;
 }
 
+/** What a pin has as one of its kinds: whatever that kind has when it's blank, each thing checked. */
+function readDetails(data: unknown, kind: PinKind): unknown {
+  const input = fieldsOf(data);
+  if (!input) return undefined;
+  return Object.fromEntries(
+    Object.keys(BLANK[kind]).map((field) => {
+      const value = input[field];
+      if (field in ROWS) {
+        const blank = ROWS[field as keyof typeof ROWS];
+        const rows = (Array.isArray(value) ? value.slice(0, MOST_ROWS) : []).map(fieldsOf).filter((row) => row !== null);
+        return [field, rows.map((row) => Object.fromEntries(Object.keys(blank).map((name) => [name, text(row[name], longest(name))])))];
+      }
+      // Half a link is no use, and one that isn't to the web could do anything.
+      if (LINKS.has(field)) return [field, typeof value === 'string' && value.length <= longest(field) && isWebLink(value) ? value : ''];
+      if (field === 'hard') return [field, HARDNESS.some((hard) => hard === value) ? value : ''];
+      return [field, text(value, longest(field))];
+    }),
+  );
+}
+
+/** The pins that can be put on a level of so many cells and edges, one to a cell. */
+function readPins(data: unknown, cells: number, edges: number): Pin[] {
+  const [ids, taken] = [new Set<unknown>(), new Set<unknown>()];
+  const pins: Pin[] = [];
+  const isIn = (value: unknown, from: number, below: number): value is number => Number.isInteger(value) && (value as number) >= from && (value as number) < below;
+  for (const each of Array.isArray(data) ? data.slice(0, MOST_PINS) : []) {
+    const input = fieldsOf(each);
+    if (!input || !isIn(input.id, 1, 0x10000) || !isIn(input.cell, 0, cells) || ids.has(input.id) || taken.has(input.cell)) continue;
+    ids.add(input.id);
+    taken.add(input.cell);
+    const more = fieldsOf(input.more) ?? {};
+    pins.push({
+      id: input.id,
+      // A kind from a newer version of the site becomes a note, and keeps its words.
+      kind: PIN_KINDS.find((kind) => kind === input.kind) ?? 'note',
+      cell: input.cell,
+      icon: isIconName(input.icon) ? input.icon : '',
+      title: text(input.title, longest('title')),
+      readAloud: text(input.readAloud, longest('readAloud')),
+      notes: text(input.notes, longest('notes')),
+      more: Object.fromEntries(PIN_KINDS.flatMap((kind) => (more[kind] === undefined ? [] : [[kind, readDetails(more[kind], kind) ?? BLANK[kind]]]))),
+      opens: [...new Set(Array.isArray(input.opens) ? input.opens.filter((edge) => isIn(edge, 0, edges)) : [])].slice(0, MOST_DOORS),
+    });
+  }
+  return pins;
+}
+
 function readLevel(data: unknown): Level | null {
   const input = fieldsOf(data);
   if (!input || !isId(input.id) || !GRID_KINDS.includes(input.kind as GridKind)) return null;
@@ -145,6 +195,7 @@ function readLevel(data: unknown): Level | null {
     }),
     roomAt: Uint16Array.from(roomAt, (room, cell) => (ground[cell] !== SOLID && ids.has(room) ? room : 0)),
     rooms,
+    pins: readPins(input.pins, grid.cells, grid.edges),
     locked: Uint8Array.from(locked),
     wayIn: wayIn >= 0 && wayIn < grid.cells && ground[wayIn] !== SOLID ? wayIn : -1,
     recipe: recipe && isId(recipe.preset) ? { preset: recipe.preset, settings: readSettings(recipe.settings) } : null,

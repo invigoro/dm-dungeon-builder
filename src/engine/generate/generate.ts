@@ -51,7 +51,12 @@ export function generate(level: Level, { preset, settings = {}, seed }: Making, 
   joinUp(work, twisty, work.settings.passage);
   makeWayIn(work, preset.wayIn, preset.gate, twisty);
   furnish(work, preset, twisty);
-  return finished(level, work, { rooms: listRooms(work, preset.purposes), recipe: area ? level.recipe : { preset: preset.id, settings } });
+  return finished(level, work, {
+    rooms: listRooms(work, preset.purposes),
+    // Where a pin was may be solid rock by now. Pins lock their cells, so these are ones that have been let go.
+    pins: level.pins.filter((pin) => !work.free[pin.cell]),
+    recipe: area ? level.recipe : { preset: preset.id, settings },
+  });
 }
 
 /** One room made again where it was, with a little of the rock round it to move about in. */

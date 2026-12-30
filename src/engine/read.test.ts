@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { EDGES, groundCode, newDungeon, NONE, type Dungeon } from './dungeon';
-import { drawBlock, setEdges, withLevel, writeRoom } from './edit';
+import { addPin, drawBlock, setEdges, withLevel, writeDetails, writePin, writeRoom } from './edit';
+import { BLANK, PIN_KINDS } from './pins';
 import { packRuns, readDungeon, unpackRuns, writeDungeon } from './read';
 import { gridOf } from './topology/grid';
 import { GRID_KINDS, type GridKind } from './topology/topology';
@@ -125,6 +126,54 @@ describe.each(GRID_KINDS)('a saved dungeon of %s cells', (kind) => {
     expect(readDungeon(data)!.levels[0]).toMatchObject({ wayIn: -1, recipe: { preset: 'cave', settings: { crowded: 100 } } });
     Object.assign(data.levels[0], { locked: '3*4' });
     expect(readDungeon(data)).toBeNull();
+  });
+
+  it('keeps pins, with everything in them', () => {
+    const dungeon = withLevel(example(kind), example(kind).levels[0].id, (level) => level);
+    let [level] = dungeon.levels;
+    PIN_KINDS.forEach((each, cell) => (level = addPin(level, cell, each)));
+    level = writePin(level, 1, { title: 'Wolves', icon: 'fa:paw', readAloud: 'Growling.', notes: 'They flee at half.' });
+    level = writeDetails(level, 1, 'encounter', { creatures: [{ count: '2d4', name: 'wolves' }], hard: 'low', doing: 'Asleep.' });
+    level = writeDetails(level, 4, 'puzzle', { puzzle: 'maze', maker: 'https://daedalus.invigoro.me/#m=abc', player: 'https://is.gd/abc' });
+    level = { ...level, pins: level.pins.map((pin) => (pin.id === 6 ? { ...pin, opens: [4, 9] } : pin)) };
+    const pinned = { ...dungeon, levels: [level] };
+    expect(readDungeon(saved(pinned))).toEqual(pinned);
+    const older = saved(pinned);
+    delete older.levels[0].pins;
+    expect(readDungeon(older)!.levels[0].pins).toEqual([]);
+  });
+
+  it('never trusts a pin', () => {
+    const data = saved(example(kind));
+    const { cells, edges } = gridOf(data.levels[0]);
+    const more = {
+      puzzle: { puzzle: 7, maker: 'javascript:alert(1)', player: 'https://daedalus.invigoro.me/" onclick="x' },
+      loot: { items: [{ name: 'Cup', worth: 5, extra: true }, null, 'x'], kept: 'k'.repeat(9000) },
+      encounter: { creatures: 'wolves', hard: 'impossible', doing: null },
+      sword: { sharp: true },
+      trap: 7,
+    };
+    data.levels[0].pins = [
+      { id: 1, kind: 'dragon', cell: 3, icon: '../../x', title: 't'.repeat(500), notes: 'Kept.', more, opens: [0, 0, -1, edges, 'x', 5] },
+      { id: 1, kind: 'trap', cell: 4 },
+      { id: 2, kind: 'trap', cell: 3 },
+      { id: 3, kind: 'trap', cell: cells },
+      { id: 0, kind: 'trap', cell: 5 },
+      { id: 4, kind: 'trap', cell: 6 },
+      null,
+    ];
+    const { pins } = readDungeon(data)!.levels[0];
+    expect(pins.map((pin) => [pin.id, pin.kind, pin.cell])).toEqual([[1, 'note', 3], [4, 'trap', 6]]);
+    expect(pins[0]).toMatchObject({ icon: '', notes: 'Kept.', opens: [0, 5] });
+    expect(pins[0].title).toHaveLength(100);
+    expect(pins[0].more).toEqual({
+      encounter: { creatures: [], hard: '', doing: '' },
+      trap: BLANK.trap,
+      puzzle: { puzzle: '', maker: '', player: '' },
+      loot: { items: [{ name: 'Cup', worth: '' }], kept: 'k'.repeat(2000) },
+    });
+    data.levels[0].pins = 'none';
+    expect(readDungeon(data)!.levels[0].pins).toEqual([]);
   });
 
   it('locks everything drawn in a level saved before there was anything to generate', () => {

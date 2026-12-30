@@ -1,0 +1,169 @@
+/**
+ * Pins: what a game master puts on the map. Each is in a cell, one to a cell, with something to say:
+ * a trap, a chest, someone to talk to.
+ *
+ * A pin can be anywhere, even in solid rock, so that filling in the floor under one never loses what
+ * was written about it. The dungeon check says when one's been left like that.
+ */
+import { LONGEST, type Level } from './dungeon';
+
+/** Every kind of pin, in the order they're offered. Saved by name, so never renamed. */
+export const PIN_KINDS = ['encounter', 'trap', 'challenge', 'puzzle', 'inscription', 'loot', 'character', 'feature', 'way', 'note'] as const;
+export type PinKind = (typeof PIN_KINDS)[number];
+
+export const KIND_NAMES: Record<PinKind, string> = {
+  encounter: 'Encounter',
+  trap: 'Trap',
+  challenge: 'Challenge',
+  puzzle: 'Puzzle',
+  inscription: 'Inscription',
+  loot: 'Loot',
+  character: 'Character',
+  feature: 'Feature',
+  way: 'Stairs',
+  note: 'Note',
+};
+
+export interface Creature {
+  /** How many: "3", or "2d4". */
+  count: string;
+  name: string;
+}
+/** A way past a challenge, and how hard it is: a DC, or whatever the game uses. */
+export interface WayPast {
+  how: string;
+  dc: string;
+}
+export interface Item {
+  name: string;
+  worth: string;
+}
+
+/** How hard an encounter is. */
+export const HARDNESS = ['low', 'moderate', 'high'] as const;
+
+/** What each kind of pin has besides what they all do, with nothing in it yet. */
+export const BLANK = {
+  encounter: { creatures: [] as readonly Creature[], hard: '', doing: '' },
+  trap: { noticed: '', setOff: '', does: '', disarmed: '' },
+  challenge: { stands: '', ways: [] as readonly WayPast[] },
+  /** `puzzle` is which kind of Daedalus's. The links are to its maker's page, answer and all, and its players'. */
+  puzzle: { puzzle: '', maker: '', player: '' },
+  /** `carved` is a link to it in Stele, once it's been worked on there. */
+  inscription: { words: '', material: '', lettering: '', carved: '' },
+  loot: { items: [] as readonly Item[], kept: '' },
+  character: {},
+  feature: {},
+  way: { leadsTo: '' },
+  note: {},
+};
+export type Details = typeof BLANK;
+
+/** The lists some kinds have, and a line of each with nothing in it yet. */
+export const ROWS = {
+  creatures: { count: '', name: '' } satisfies Creature,
+  ways: { how: '', dc: '' } satisfies WayPast,
+  items: { name: '', worth: '' } satisfies Item,
+};
+
+export interface Pin {
+  /** Unique on its level. */
+  id: number;
+  kind: PinKind;
+  cell: number;
+  /** Its picture, by its name in the picker, or '' for its kind's own. */
+  icon: string;
+  title: string;
+  /** What the game master reads to the players. */
+  readAloud: string;
+  /** What only the game master sees. */
+  notes: string;
+  /** What its kind has besides. What it said as another kind is kept too, in case it's changed back. */
+  more: { readonly [K in PinKind]?: Details[K] };
+  /** The doors it opens, by their edges: with a key, a lever, or an answer. */
+  opens: readonly number[];
+}
+
+export const MOST_PINS = 1000;
+/** The most lines in a pin's list, and the most doors it opens. */
+export const MOST_ROWS = 50;
+export const MOST_DOORS = 20;
+
+/** The longest each thing written in a pin may be. Any not named here may be as long as a room's name. */
+const LIMITS: Readonly<Record<string, number>> = {
+  readAloud: LONGEST.readAloud,
+  notes: LONGEST.notes,
+  count: 20,
+  dc: 30,
+  worth: 60,
+  how: 300,
+  doing: 2000,
+  noticed: 2000,
+  setOff: 2000,
+  does: 2000,
+  disarmed: 2000,
+  stands: 2000,
+  kept: 2000,
+  // As long as Stele takes.
+  words: 4000,
+  // Damage painted on by hand makes for a long link.
+  maker: 60_000,
+  player: 60_000,
+  carved: 60_000,
+};
+export const longest = (field: string) => LIMITS[field] ?? LONGEST.name;
+
+/** The fields that hold links, which are followed, so are only ever kept if they're to the web. */
+export const LINKS: ReadonlySet<string> = new Set(['maker', 'player', 'carved']);
+export const isWebLink = (text: string) => /^https:\/\/[^\s"'<>\\]+$/.test(text);
+
+export const pinOf = (level: Pick<Level, 'pins'>, id: number): Pin | null => level.pins.find((pin) => pin.id === id) ?? null;
+export const pinAt = (level: Pick<Level, 'pins'>, cell: number): Pin | null => level.pins.find((pin) => pin.cell === cell) ?? null;
+/** The pins in a room, or, for 0, those that aren't in any. */
+export const pinsIn = (level: Level, room: number): Pin[] => level.pins.filter((pin) => level.roomAt[pin.cell] === room);
+
+/** What a pin has as one of the kinds. */
+export const detailsOf = <K extends PinKind>(pin: Pin, kind: K): Details[K] => (pin.more[kind] as Details[K] | undefined) ?? BLANK[kind];
+
+const isEmpty = (row: object) => Object.values(row).every((text) => text.trim() === '');
+const lines = <Row extends object>(rows: readonly Row[], say: (row: Row) => string) =>
+  rows
+    .filter((row) => !isEmpty(row))
+    .map(say)
+    .join(', ');
+
+/** What a pin's called: its title, or else what's in it, or else only its kind. */
+export function pinTitle(pin: Pin): string {
+  const cut = (text: string) => (text.length > 60 ? `${text.slice(0, 59).trimEnd()}…` : text);
+  const inIt = () => {
+    switch (pin.kind) {
+      case 'encounter':
+        return lines(detailsOf(pin, 'encounter').creatures, ({ count, name }) => `${count} ${name}`.trim());
+      case 'loot':
+        return lines(detailsOf(pin, 'loot').items, ({ name, worth }) => name.trim() || worth.trim());
+      case 'inscription': {
+        const words = detailsOf(pin, 'inscription').words.trim().replace(/\s+/g, ' ');
+        return words && `“${words}”`;
+      }
+      case 'way': {
+        const to = detailsOf(pin, 'way').leadsTo.trim();
+        return to && `To ${to}`;
+      }
+      default:
+        return '';
+    }
+  };
+  return pin.title.trim() || cut(inIt()) || (pin.kind === 'way' ? 'Unnamed stairs' : `Unnamed ${KIND_NAMES[pin.kind].toLowerCase()}`);
+}
+
+/** Everything written in a pin, as it is now, its links and what it said as another kind left out. */
+export function writtenIn(pin: Pin): string[] {
+  const more = Object.entries(detailsOf(pin, pin.kind)).flatMap(([field, value]: [string, string | readonly object[]]) =>
+    LINKS.has(field) ? [] : typeof value === 'string' ? [value] : value.flatMap((row) => Object.values(row) as string[]),
+  );
+  return [pin.title, pin.readAloud, pin.notes, ...more].filter((text) => text.trim() !== '');
+}
+
+/** Whether a pin says nothing yet, and leads nowhere. */
+export const isBlank = (pin: Pin): boolean =>
+  writtenIn(pin).length === 0 && !Object.entries(detailsOf(pin, pin.kind)).some(([field, value]) => LINKS.has(field) && value !== '');

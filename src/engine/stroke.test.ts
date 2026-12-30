@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { cellsOf, EDGES, groundCode, newLevel, NONE, SOLID, type Level } from './dungeon';
-import { drawBlock, paint } from './edit';
+import { addPin, drawBlock, paint } from './edit';
 import { roomPlaces } from './rooms';
 import { begin, blockOf, edgeNear, extend, finish, type Action } from './stroke';
 import { gridOf } from './topology/grid';
@@ -89,8 +89,8 @@ describe.each(GRID_KINDS)('strokes across %s cells', (kind) => {
     const made = drag(level, { tool: 'area' }, middle(3, 4), middle(8, 8))!;
     expect(made.room).toBe(1);
     expect(cellsOf(made.level, 1)).toEqual(row);
-    expect(drag(made.level, { tool: 'area' }, middle(3, 4))).toEqual({ level: made.level, room: 0 });
-    expect(drag(level, { tool: 'area' }, middle(9, 9))).toEqual({ level, room: 0 });
+    expect(drag(made.level, { tool: 'area' }, middle(3, 4))).toEqual({ level: made.level, room: 0, pin: 0 });
+    expect(drag(level, { tool: 'area' }, middle(9, 9))).toEqual({ level, room: 0, pin: 0 });
     const less = drag(made.level, { tool: 'assign', room: 0 }, middle(2, 4), middle(3, 4))!.level;
     expect(cellsOf(less, 1)).toEqual(row.slice(2));
     expect(cellsOf(drag(less, { tool: 'assign', room: 1 }, middle(3, 4), middle(4, 4))!.level, 1)).toEqual(row.slice(1));
@@ -122,6 +122,32 @@ describe.each(GRID_KINDS)('strokes across %s cells', (kind) => {
     const entered = drag(level, { tool: 'way-in' }, middle(2, 4), middle(5, 4))!.level;
     expect(entered.wayIn).toBe(grid.cell(5, 4));
     expect(drag(entered, { tool: 'way-in' }, middle(5, 4))!.level.wayIn).toBe(-1);
+  });
+
+  it('puts a pin where it’s let go, and carries it, but never on to another', () => {
+    const placed = drag(empty, { tool: 'pin', from: 'trap' }, middle(2, 2), middle(4, 4))!;
+    expect(placed.pin).toBe(1);
+    expect(placed.level.pins).toMatchObject([{ id: 1, kind: 'trap', cell: grid.cell(4, 4) }]);
+    // Where there's one already, nothing's added.
+    expect(drag(placed.level, { tool: 'pin', from: 'loot' }, middle(4, 4))).toEqual({ level: placed.level, room: 0, pin: 0 });
+    const two = drag(placed.level, { tool: 'pin', from: placed.level.pins[0] }, middle(6, 4))!.level;
+    expect(two.pins.map((pin) => pin.kind)).toEqual(['trap', 'trap']);
+    const carry = (...points: Point[]) => drag(two, { tool: 'move-pin', pin: 1 }, middle(4, 4), ...points)!.level.pins[0].cell;
+    expect(carry(middle(5, 6))).toBe(grid.cell(5, 6));
+    expect(carry(middle(5, 4), middle(6, 4))).toBe(grid.cell(5, 4));
+    expect(carry(middle(5, 4), { x: -50, y: -50 })).toBe(grid.cell(5, 4));
+    expect(drag(two, { tool: 'move-pin', pin: 1 }, middle(4, 4))!.level).toBe(two);
+  });
+
+  it('says which door a pin opens, and only a door', () => {
+    const level = drag(empty, { tool: 'paint', ground: 'floor' }, middle(2, 4), middle(6, 4))!.level;
+    const doored = addPin(drag(level, { tool: 'edge', edge: 'locked-door' }, onEdge(3, 4))!.level, grid.cell(2, 4), 'loot');
+    const door = edgeNear(doored, onEdge(3, 4));
+    const keyed = drag(doored, { tool: 'opens', pin: 1 }, onEdge(3, 4))!.level;
+    expect(keyed.pins[0].opens).toEqual([door]);
+    expect(drag(keyed, { tool: 'opens', pin: 1 }, onEdge(3, 4), middle(5, 4))!.level.pins[0].opens).toEqual([]);
+    expect(begin(doored, { tool: 'opens', pin: 1 }, onEdge(4, 4))).toBeNull();
+    expect(begin(doored, { tool: 'opens', pin: 1 }, middle(4, 4))).toBeNull();
   });
 });
 

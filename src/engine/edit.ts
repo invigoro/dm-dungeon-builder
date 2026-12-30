@@ -9,7 +9,8 @@
  * These are all made by hand, so each also locks what it changes (`byHand`), and rerolling the level
  * works round it.
  */
-import { cellsOf, edgeCode, EDGES, groundCode, isWritten, LARGEST, MOST_ROOMS, NONE, SMALLEST, SOLID, type Dungeon, type Edge, type Ground, type Level, type Room } from './dungeon';
+import { cellsOf, edgeCode, EDGES, groundCode, isDoor, isWritten, LARGEST, MOST_ROOMS, NONE, SMALLEST, SOLID, type Dungeon, type Edge, type Ground, type Level, type Room } from './dungeon';
+import { detailsOf, MOST_DOORS, MOST_PINS, pinAt, pinOf, type Details, type Pin, type PinKind } from './pins';
 import { gridOf } from './topology/grid';
 
 const WALL = edgeCode('wall');
@@ -215,17 +216,80 @@ export function resize(level: Level, width: number, height: number): Level {
     locked: new Uint8Array(after.cells),
     wayIn: -1,
   };
+  /** Where each cell and edge that's still there has gone. */
+  const [cells, edges] = [new Map<number, number>(), new Map<number, number>()];
   for (let cell = 0; cell < after.cells; cell++) {
     const old = before.cell(...after.place(cell));
     if (old < 0) continue;
+    cells.set(old, cell);
     next.ground[cell] = level.ground[old];
     next.roomAt[cell] = level.roomAt[old];
     next.locked[cell] = level.locked[old];
     if (old === level.wayIn) next.wayIn = cell;
     for (let side = 0; side < after.sides / 2; side++) {
       const [edge, was] = [after.edge(cell, side), before.edge(old, side)];
-      if (edge >= 0 && was >= 0) next.edges[edge] = level.edges[was];
+      if (edge < 0 || was < 0) continue;
+      next.edges[edge] = level.edges[was];
+      edges.set(was, edge);
     }
   }
-  return { ...next, rooms: keptRooms(next.rooms, next.roomAt) };
+  const pins = level.pins.flatMap((pin) => {
+    const cell = cells.get(pin.cell);
+    return cell === undefined ? [] : [{ ...pin, cell, opens: pin.opens.flatMap((edge) => edges.get(edge) ?? []) }];
+  });
+  return { ...next, pins, rooms: keptRooms(next.rooms, next.roomAt) };
 }
+
+// Pins. Putting one somewhere, or writing in it, locks its cell and the room it's in, as writing in a room does.
+
+/** The id the next pin on a level gets. */
+export function newPinId(level: Level): number {
+  const taken = new Set(level.pins.map((pin) => pin.id));
+  let id = 1;
+  while (taken.has(id)) id++;
+  return id;
+}
+
+/** Puts a pin in a cell that hasn't one: a new one, or a copy of another. Its id is `newPinId`’s. */
+export function addPin(level: Level, cell: number, from: PinKind | Pin): Level {
+  if (cell < 0 || cell >= level.ground.length || pinAt(level, cell) || level.pins.length >= MOST_PINS) return level;
+  const made = typeof from === 'string' ? { kind: from, icon: '', title: '', readAloud: '', notes: '', more: {} } : from;
+  // A copy doesn't open what the first one does, as there's seldom a second key.
+  return byHand(level, { ...level, pins: [...level.pins, { ...made, id: newPinId(level), cell, opens: [] }] }, [cell]);
+}
+
+/** Changes one pin. */
+function withPin(level: Level, id: number, change: (pin: Pin) => Pin): Level {
+  const pin = pinOf(level, id);
+  const next = pin && change(pin);
+  return !pin || !next || next === pin ? level : byHand(level, { ...level, pins: level.pins.map((each) => (each === pin ? next : each)) }, [next.cell]);
+}
+
+const changes = <T extends object>(before: T, change: Partial<T>) => (Object.keys(change) as (keyof T)[]).some((key) => before[key] !== change[key]);
+
+/** Changes what every pin has: its title, say, or its kind. */
+export const writePin = (level: Level, id: number, change: Partial<Pick<Pin, 'kind' | 'icon' | 'title' | 'readAloud' | 'notes'>>): Level =>
+  withPin(level, id, (pin) => (changes(pin, change) ? { ...pin, ...change } : pin));
+
+/** Changes what a pin has for being one of the kinds. */
+export const writeDetails = <K extends PinKind>(level: Level, id: number, kind: K, change: Partial<Details[K]>): Level =>
+  withPin(level, id, (pin) => {
+    const details = detailsOf(pin, kind);
+    return changes(details, change) ? { ...pin, more: { ...pin.more, [kind]: { ...details, ...change } } } : pin;
+  });
+
+/** Moves a pin to a cell that hasn't one. */
+export const movePin = (level: Level, id: number, cell: number): Level =>
+  cell < 0 || cell >= level.ground.length || pinAt(level, cell) ? level : withPin(level, id, (pin) => ({ ...pin, cell }));
+
+export function removePin(level: Level, id: number): Level {
+  const pins = level.pins.filter((pin) => pin.id !== id);
+  return pins.length === level.pins.length ? level : { ...level, pins };
+}
+
+/** Says a pin opens a door, or that it doesn't after all. */
+export const toggleOpens = (level: Level, id: number, edge: number): Level =>
+  withPin(level, id, (pin) => {
+    if (pin.opens.includes(edge)) return { ...pin, opens: pin.opens.filter((each) => each !== edge) };
+    return isDoor(level.edges[edge]) && pin.opens.length < MOST_DOORS ? { ...pin, opens: [...pin.opens, edge] } : pin;
+  });

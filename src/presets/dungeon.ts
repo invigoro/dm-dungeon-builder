@@ -8,6 +8,7 @@ export const dungeon: Preset = {
   icon: 'dungeon-gate',
   layout: 'rooms',
   solid: 'earth',
+  material: 'granite',
   settings: { crowded: 50, loops: 40, rough: 35, smallest: 3, largest: 9, odd: 25, wide: 50, passage: 1, winding: 10, doors: 70, secret: 25 },
   wayIn: 'inside',
   doors: { door: 10, 'locked-door': 3, 'barred-door': 1, portcullis: 1, archway: 2 },
