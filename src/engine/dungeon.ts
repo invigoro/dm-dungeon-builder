@@ -125,5 +125,14 @@ export function cellsOf(level: Level, id: number): number[] {
   return cells;
 }
 
+/** Some cells, with the whole of any room they touch. */
+export function withRooms(level: Level, cells: readonly number[]): number[] {
+  const rooms = new Set(cells.map((cell) => level.roomAt[cell]));
+  rooms.delete(0);
+  const all = new Set(cells);
+  if (rooms.size > 0) level.roomAt.forEach((room, cell) => rooms.has(room) && all.add(cell));
+  return [...all];
+}
+
 /** Whether a room says anything worth keeping. */
 export const isWritten = (room: Room) => !room.made && [room.name, room.readAloud, room.notes].some((text) => text.trim() !== '');

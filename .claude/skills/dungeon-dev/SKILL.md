@@ -57,7 +57,12 @@ docs/PLAN.md has the full layout, and marks what exists. The rules behind it:
 - `src/engine/` is plain TypeScript, with no React and no DOM.
 - **Squares and hexes:** nothing outside `engine/topology/` may assume a cell has four sides, or do
   its own arithmetic on neighbours, edges or corners. Tests of the engine run on both.
-- **Presets are data.** A new kind of dungeon should need a file of its own and no new code.
+- **Presets are data.** A new kind of dungeon should need a file of its own and no new code. To add
+  one, write `src/presets/<id>.ts`, a test beside it that calls `trySeeds`, and a line in
+  `src/presets/index.ts`. Then look at several seeds of it in a browser, in squares and in hexes. The
+  engine never imports a preset.
+- **What must hold of a generated level** is in `engine/generate/check.ts`, and every seed is tested
+  against it. Add to it when a generator gains something that could go wrong.
 - **Rules are data too.** The engine never assumes D&D: creatures, items, difficulty and the words
   for them come from the dungeon's rules (2014, 2024 or another game). A pin keeps its own copy of
   what's put in it, so changing the rules never changes what's already placed.
@@ -116,6 +121,8 @@ open.
 - Randomness always comes from a seed (`kit/rng.ts`), so tests can pin results.
 - Generators are tested over many seeds for what must always hold (every room can be reached), not
   only for one pinned result.
+- The page picks its own random seeds, so a page test that generates may only expect what's true of
+  every level. Repeat a new one 50 times (`{ repeats: 50 }`) before trusting it.
 
 ## Committing and pushing
 

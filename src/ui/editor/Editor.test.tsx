@@ -2,11 +2,15 @@
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { IDBFactory } from 'fake-indexeddb';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { newDungeon, type Level } from '../../engine/dungeon';
+import { edgeCode, newDungeon, NONE, type Dungeon, type Level } from '../../engine/dungeon';
+import { wrongWith } from '../../engine/generate/check';
+import { generate } from '../../engine/generate/generate';
 import { readDungeon } from '../../engine/read';
 import { gridOf } from '../../engine/topology/grid';
 import type { GridKind, Point } from '../../engine/topology/topology';
 import { entry, keep } from '../../kit/library';
+import { castle } from '../../presets/castle';
+import { dungeon as dungeonPreset } from '../../presets/dungeon';
 import { Editor } from './Editor';
 import { entryOf } from './saver';
 
@@ -18,9 +22,8 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-/** An editor with an empty level. Nothing has a size here, so the map's at one pixel to a unit. */
-async function open(kind: GridKind = 'square') {
-  const dungeon = newDungeon({ title: 'The drowned mill', kind, width: 12, height: 12 });
+/** An editor with a dungeon in it, or an empty level. Nothing has a size here, so the map's at one pixel to a unit. */
+async function open(kind: GridKind = 'square', dungeon: Dungeon = newDungeon({ title: 'The drowned mill', kind, width: 12, height: 12 })) {
   const [level] = dungeon.levels;
   const grid = gridOf(level);
   await keep(entryOf(dungeon, 1), null);
@@ -183,5 +186,109 @@ describe('the editor', () => {
     expect(level).toMatchObject({ width: 6, height: 12 });
     expect(level.rooms).toHaveLength(1);
     expect(openCells(level)).toBe(6);
+  });
+});
+
+describe('generating', () => {
+  const generated = (preset = dungeonPreset) => {
+    const dungeon = newDungeon({ title: 'The old keep', width: 30 });
+    return { ...dungeon, levels: [generate(dungeon.levels[0], { preset, seed: 4 })] };
+  };
+  const roomNames = () => within(screen.getByRole('list')).getAllByRole('button').map((button) => button.textContent);
+
+  it('fills in round what’s been drawn, says what it keeps, and is undone at once', async () => {
+    const { drag, at, saved } = await open();
+    drag(at(4, 4), at(6, 6));
+    fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Wheelhouse' } });
+    click('All rooms');
+    expect(screen.getByText(/^Keeps 1 room, locked/)).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText('Kind of place'), { target: { value: 'cave' } });
+    click(/Generate/);
+    expect(screen.getByRole('button', { name: /Reroll the level/ })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Wheelhouse/ })).toBeInTheDocument();
+    click('Undo');
+    expect(roomNames()).toEqual(['1. Wheelhouse']);
+    click('Redo');
+    const level = await saved();
+    expect(level.recipe?.preset).toBe('cave');
+    expect(wrongWith(level)).toEqual([]);
+  });
+
+  it('uses the settings it’s given, and remembers them', async () => {
+    const { saved } = await open('square', generated());
+    fireEvent.change(screen.getByLabelText('Doors'), { target: { value: '0' } });
+    fireEvent.change(screen.getByLabelText('Secret doors'), { target: { value: '0' } });
+    click(/Reroll the level/);
+    click('Back to the dungeon’s own');
+    expect(screen.getByLabelText('Doors')).toHaveValue(String(dungeonPreset.settings.doors));
+    const level = await saved();
+    expect(level.recipe).toEqual({ preset: 'dungeon', settings: { doors: 0, secret: 0 } });
+    // Some levels need thin walls between rooms and some don't, but none has a door.
+    expect([...new Set(level.edges)].filter((edge) => edge !== NONE && edge !== edgeCode('wall'))).toEqual([]);
+  });
+
+  it('opens a level that’s been generated to look at, not to draw on', async () => {
+    const { map } = await open('square', generated(castle));
+    expect(screen.getByRole('button', { name: 'Select' })).toHaveAttribute('aria-pressed', 'true');
+    expect(map).toHaveClass('grass');
+    expect(within(map).getByText('The way in')).toBeInTheDocument();
+  });
+
+  it('rerolls only the names, or only one room', async () => {
+    const dungeon = generated();
+    await open('square', dungeon);
+    const before = roomNames();
+    click('Names');
+    expect(roomNames()).toHaveLength(before.length);
+    expect(roomNames()).not.toEqual(before);
+    fireEvent.click(within(screen.getByRole('list')).getAllByRole('button')[2]);
+    click(/Reroll this room/);
+    expect(screen.getByRole('region', { name: 'Room 3' })).toBeInTheDocument();
+  });
+
+  it('won’t reroll what’s locked', async () => {
+    const dungeon = generated();
+    const { grid, drag } = await open('square', dungeon);
+    fireEvent.click(within(screen.getByRole('list')).getAllByRole('button')[0]);
+    fireEvent.click(screen.getByLabelText('Locked'));
+    expect(screen.getByRole('button', { name: /Reroll this room/ })).toBeDisabled();
+    const level = dungeon.levels[0];
+    const cell = level.roomAt.indexOf(level.rooms[0].id);
+    // Choosing it moved the map to it. This puts it back.
+    fireEvent.keyDown(document.body, { key: 'f' });
+    fireEvent.keyDown(document.body, { key: 'g' });
+    drag(grid.centre(cell));
+    expect(screen.getByText('Everything there is locked, so nothing’s changed.')).toBeInTheDocument();
+    click('All rooms');
+    click('Unlock them all');
+    expect(screen.queryByText(/^Keeps/)).not.toBeInTheDocument();
+  });
+
+  it('rerolls an area that’s dragged across', async () => {
+    const dungeon = generated();
+    const { at, drag, saved } = await open('square', dungeon);
+    fireEvent.keyDown(document.body, { key: 'g' });
+    drag(at(2, 2), at(12, 12));
+    const level = await saved();
+    expect(wrongWith(level)).toEqual([]);
+    expect(level.ground).not.toEqual(dungeon.levels[0].ground);
+    // Far from it, nothing's moved.
+    const corner = [...level.ground.keys()].filter((cell) => level.ground[cell] !== 0 && dungeon.levels[0].roomAt[cell] === 0 && cell > 30 * 26);
+    for (const cell of corner) expect(dungeon.levels[0].ground[cell]).not.toBe(0);
+  });
+
+  it('puts the way in where it’s clicked, and says what can’t be reached from it', async () => {
+    const { drag, at } = await open();
+    drag(at(1, 1), at(2, 2));
+    click('All rooms');
+    expect(screen.getByText(/no way in yet/)).toBeInTheDocument();
+    fireEvent.keyDown(document.body, { key: 'b' });
+    drag(at(6, 6), at(7, 7));
+    click('All rooms');
+    fireEvent.keyDown(document.body, { key: 'w' });
+    drag(at(1, 1));
+    expect(roomNames()).toEqual(['1. Unnamed room', '2. Unnamed room · can’t be reached']);
+    drag(at(1, 1));
+    expect(screen.getByText(/no way in yet/)).toBeInTheDocument();
   });
 });

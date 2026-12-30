@@ -8,8 +8,8 @@ export function Home({ onStart }: { onStart(dungeon: Dungeon): void }) {
   return (
     <Site>
       <p className="lede">
-        Dungeons for tabletop games. Draw a level, square by square or in hexes, and write what’s in each room. It’s for the game master’s
-        eyes only: your players never need to see it.
+        Dungeons for tabletop games. Generate a level or draw your own, in squares or hexes, then change whatever you like and write what’s in
+        each room. It’s for the game master’s eyes only: your players never need to see it.
       </p>
       <NewDungeon onStart={onStart} />
       <YourDungeons />

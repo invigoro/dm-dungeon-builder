@@ -3,8 +3,8 @@
  * started from and everywhere it's been, so that dragging back over a block makes it smaller again,
  * and the whole stroke is undone at once.
  */
-import { edgeCode, type Edge, type Ground, type Level, SOLID } from './dungeon';
-import { addRoom, assignRoom, drawBlock, newRoomId, paint, setEdges, type BlockOptions } from './edit';
+import { edgeCode, type Edge, type Ground, type Level, SOLID, withRooms } from './dungeon';
+import { addRoom, assignRoom, drawBlock, lock, newRoomId, paint, setEdges, setWayIn, type BlockOptions } from './edit';
 import { areaRound } from './paths';
 import { gridOf, type Grid } from './topology/grid';
 import { CELL, type Point } from './topology/topology';
@@ -17,7 +17,16 @@ export type Action =
   /** Makes the area under it a room. */
   | { tool: 'area' }
   /** Puts cells in a room, or takes them out of any, with 0. */
-  | { tool: 'assign'; room: number };
+  | { tool: 'assign'; room: number }
+  /** Locks a block and the rooms it touches, or lets them go. */
+  | { tool: 'lock'; locked: boolean }
+  /** Marks out a block to reroll. That's done once the stroke's finished, as it's random. */
+  | { tool: 'reroll' }
+  /** Makes a cell the way in, or stops it being. */
+  | { tool: 'way-in' };
+
+/** The tools that are dragged from one corner of a block to another. */
+const BLOCKS: ReadonlySet<Action['tool']> = new Set(['block', 'lock', 'reroll']);
 
 export interface Stroke {
   action: Action;
@@ -73,7 +82,11 @@ export function extend(stroke: Stroke, to: Point): Stroke {
   const grid: Grid = gridOf(stroke.before);
   const { tool } = stroke.action;
   if (tool === 'area') return { ...stroke, at: to };
-  if (tool === 'block') {
+  if (tool === 'way-in') {
+    const cell = grid.at(to);
+    return { ...stroke, at: to, cells: [cell < 0 ? stroke.cells[0] : cell] };
+  }
+  if (BLOCKS.has(tool)) {
     const cell = grid.at(to);
     return cell < 0 ? { ...stroke, at: to } : { ...stroke, at: to, cells: [stroke.cells[0], cell] };
   }
@@ -103,5 +116,11 @@ export function finish(stroke: Stroke): { level: Level; room: number } {
       return made(addRoom(before, areaRound(before, cells[0])));
     case 'assign':
       return { level: assignRoom(before, cells, action.room), room: 0 };
+    case 'lock':
+      return { level: lock(before, withRooms(before, blockOf(stroke)), action.locked), room: 0 };
+    case 'way-in':
+      return { level: setWayIn(before, cells[0] === before.wayIn ? -1 : cells[0]), room: 0 };
+    case 'reroll':
+      return { level: before, room: 0 };
   }
 }

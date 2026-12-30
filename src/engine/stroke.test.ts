@@ -106,6 +106,23 @@ describe.each(GRID_KINDS)('strokes across %s cells', (kind) => {
     expect(hollow.roomAt[place.middle]).toBe(1);
     expect(roomPlaces(empty).size).toBe(0);
   });
+
+  it('locks a block with every room it touches, and lets it go', () => {
+    const level = { ...drawBlock(empty, grid.block(grid.cell(3, 3), grid.cell(5, 4)), { ground: 'floor', walls: true, room: true }), locked: new Uint8Array(grid.cells) };
+    const room = cellsOf(level, 1);
+    const locked = drag(level, { tool: 'lock', locked: true }, middle(3, 3))!.level;
+    expect([...locked.locked.keys()].filter((cell) => locked.locked[cell])).toEqual(room);
+    expect(drag(locked, { tool: 'lock', locked: false }, middle(4, 3))!.level.locked).toEqual(level.locked);
+    // Marking out what to reroll changes nothing by itself.
+    expect(drag(level, { tool: 'reroll' }, middle(3, 3), middle(6, 6))!.level).toBe(level);
+  });
+
+  it('puts the way in where it’s let go, and takes it away with a click', () => {
+    const level = drag(empty, { tool: 'paint', ground: 'floor' }, middle(2, 4), middle(6, 4))!.level;
+    const entered = drag(level, { tool: 'way-in' }, middle(2, 4), middle(5, 4))!.level;
+    expect(entered.wayIn).toBe(grid.cell(5, 4));
+    expect(drag(entered, { tool: 'way-in' }, middle(5, 4))!.level.wayIn).toBe(-1);
+  });
 });
 
 it('puts one long wall along a drag, without the walls that meet it', () => {

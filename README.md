@@ -1,14 +1,22 @@
 # Dungeon Builder
 
-Dungeons for tabletop games. A game master draws a dungeon's map, in squares or hexes, and writes
-what's in each room. It's for the game master's eyes only: the players never need to see it.
+Dungeons for tabletop games. A game master generates a dungeon or draws one, in squares or hexes,
+changes whatever they like, and writes what's in each room. It's for the game master's eyes only: the
+players never need to see it.
 
-**It's early days.** Dungeons can be drawn and kept, but not yet generated or filled with encounters
-and loot. [docs/PLAN.md](docs/PLAN.md) says what's coming, and in what order.
+**It's early days.** Dungeons can be generated, drawn and kept, but not yet filled with encounters and
+loot. [docs/PLAN.md](docs/PLAN.md) says what's coming, and in what order.
 
 ## Using it
 
-- **Start a dungeon** from the home page, with squares or hexes, up to 100 by 100.
+- **Start a dungeon** from the home page, with squares or hexes, up to 100 by 100. It can be a
+  dungeon, castle, cave, labyrinth or forest, with every room numbered and named, or empty to draw
+  yourself.
+- **Reroll it** until it suits: the whole level, one room, an area you drag across, or only its doors
+  and ground or its names. Settings change how crowded it is, how many loops and doors it has, and
+  more. Every room can always be reached from the way in.
+- **Keep what you like:** anything you change is locked, and rerolling works round it. You can lock or
+  unlock any room or area yourself.
 - **Draw it:** Block digs out a room in one drag. Paint and Erase work cell by cell, with water, lava,
   rubble and other ground. Doors puts doors, walls, windows and the like between open cells. Rooms
   makes an area you've painted a room.

@@ -5,7 +5,7 @@
  * Whatever's locked is worked round, and always joined up to what's new. The promise is that every
  * room can be reached from the way in, unless the game master has walled one in, or put lava round it.
  */
-import { cellsOf, SOLID, type Level } from '../dungeon';
+import { cellsOf, SOLID, withRooms, type Level } from '../dungeon';
 import { gridOf } from '../topology/grid';
 import { mulberry32 } from '../../kit/rng';
 import { caverns } from './caverns';
@@ -85,15 +85,9 @@ function furnish(work: Work, preset: Preset, twisty: Float32Array): void {
 
 const finished = (level: Level, { ground, edges, roomAt, wayIn }: Work, rest: Partial<Level>): Level => ({ ...level, ground, edges, roomAt, wayIn, ...rest });
 
-/** An area with every room it touches taken in whole, so that none is left cut in half. Rooms with anything locked are left as they are. */
+/** An area with every room it touches taken in whole, so that none is left cut in half; but nothing that's locked. */
 export function wholeRooms(level: Level, area: readonly number[]): number[] {
-  const touched = new Set(area.map((cell) => level.roomAt[cell]));
-  const cells = new Set(area);
-  touched.delete(0);
-  level.roomAt.forEach((room, cell) => {
-    if (touched.has(room)) cells.add(cell);
-  });
-  return [...cells].filter((cell) => !level.locked[cell]);
+  return withRooms(level, area).filter((cell) => !level.locked[cell]);
 }
 
 /** How much rerolling a level will leave alone. */

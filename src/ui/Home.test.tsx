@@ -3,8 +3,10 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import { IDBFactory } from 'fake-indexeddb';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { newDungeon, type Dungeon } from '../engine/dungeon';
+import { wrongWith } from '../engine/generate/check';
 import { entries, exportFile, keep } from '../kit/library';
 import { SITE_NAME } from '../kit/site';
+import { fakeIconFetch } from '../test/icons';
 import { entryOf } from './editor/saver';
 import { Home } from './Home';
 
@@ -13,6 +15,7 @@ const barrow = newDungeon({ title: '', kind: 'hex', width: 10 });
 
 beforeEach(() => {
   vi.stubGlobal('indexedDB', new IDBFactory());
+  vi.stubGlobal('fetch', fakeIconFetch);
 });
 afterEach(() => {
   cleanup();
@@ -38,25 +41,43 @@ describe('Home', () => {
 });
 
 describe('a new dungeon', () => {
-  it('starts with a title, a grid and a size', () => {
+  it('is generated in one click', () => {
     const onStart = open();
+    fireEvent.click(screen.getByRole('button', { name: 'Generate' }));
+    const [level] = onStart.mock.calls[0][0].levels;
+    expect(level.recipe).toEqual({ preset: 'dungeon', settings: {} });
+    expect(wrongWith(level)).toEqual([]);
+  });
+
+  it('can be another kind of place, with its pictures’ makers named', async () => {
+    const onStart = open();
+    expect(await screen.findByText(/Lorc/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('radio', { name: /Cave/ }));
+    fireEvent.click(screen.getByRole('radio', { name: /Hexes/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Generate' }));
+    expect(onStart.mock.calls[0][0].levels[0]).toMatchObject({ kind: 'hex', recipe: { preset: 'cave' } });
+  });
+
+  it('can start empty, with a title, a grid and a size', () => {
+    const onStart = open();
+    fireEvent.click(screen.getByRole('radio', { name: /Draw it yourself/ }));
     fireEvent.change(screen.getByLabelText('Title'), { target: { value: ' The drowned mill ' } });
     fireEvent.click(screen.getByRole('radio', { name: /Hexes/ }));
     fireEvent.change(screen.getByLabelText('Size'), { target: { value: '50' } });
     fireEvent.click(screen.getByRole('button', { name: 'Start drawing' }));
     const [[dungeon]] = onStart.mock.calls;
     expect(dungeon.title).toBe('The drowned mill');
-    expect(dungeon.levels[0]).toMatchObject({ kind: 'hex', width: 50, height: 50 });
+    expect(dungeon.levels[0]).toMatchObject({ kind: 'hex', width: 50, height: 50, recipe: null, rooms: [] });
   });
 
   it('can be a size of its own, within limits', () => {
     const onStart = open();
     fireEvent.change(screen.getByLabelText('Size'), { target: { value: '0' } });
     fireEvent.change(screen.getByLabelText('Width'), { target: { value: '101' } });
-    expect(screen.getByRole('button', { name: 'Start drawing' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Generate' })).toBeDisabled();
     expect(screen.getByText(/from 5 to 100 squares each way/)).toBeInTheDocument();
     fireEvent.change(screen.getByLabelText('Width'), { target: { value: '60' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Start drawing' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Generate' }));
     expect(onStart.mock.calls[0][0].levels[0]).toMatchObject({ kind: 'square', width: 60, height: 25 });
   });
 });

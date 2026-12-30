@@ -6,12 +6,14 @@ import { newDungeon } from '../engine/dungeon';
 import { readDungeon } from '../engine/read';
 import { entries, entry, keep } from '../kit/library';
 import { App } from './App';
+import { fakeIconFetch } from '../test/icons';
 import { entryOf } from './editor/saver';
 
 const mill = newDungeon({ title: 'The drowned mill', width: 10 });
 
 beforeEach(() => {
   vi.stubGlobal('indexedDB', new IDBFactory());
+  vi.stubGlobal('fetch', fakeIconFetch);
   window.location.hash = '';
 });
 afterEach(() => {
@@ -29,6 +31,7 @@ const go = (hash: string) =>
 describe('App', () => {
   it('starts a dungeon, keeps what’s drawn, and opens it again', async () => {
     render(<App />);
+    fireEvent.click(screen.getByRole('radio', { name: /Draw it yourself/ }));
     fireEvent.change(screen.getByLabelText('Title'), { target: { value: 'The drowned mill' } });
     fireEvent.click(screen.getByRole('button', { name: 'Start drawing' }));
     const map = await screen.findByRole('group', { name: 'The map' });
@@ -50,7 +53,7 @@ describe('App', () => {
   it('opens a new dungeon even where it can’t be kept, and says it isn’t', async () => {
     vi.stubGlobal('indexedDB', undefined);
     render(<App />);
-    fireEvent.click(screen.getByRole('button', { name: 'Start drawing' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Generate' }));
     expect(await screen.findByRole('group', { name: 'The map' })).toBeInTheDocument();
     expect(await screen.findByRole('alert')).toHaveTextContent('wouldn’t save the last change');
   });

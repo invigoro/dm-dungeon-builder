@@ -14,9 +14,9 @@ changes two things:
 
 The site must be static, hosted on GitHub Pages, and everything runs in the browser.
 
-**Current phase:** Phases 0 and 1 are done: a dungeon can be drawn by hand and kept. Phase 2 is next,
-when Tim says to start it, or Phase 3 if pins matter sooner. The repository stays private until the
-site is mostly ready to publish.
+**Current phase:** Phases 0 to 2 are done: a level can be generated or drawn by hand, changed,
+rerolled in part, and kept. Phase 3 is next, when Tim says to start it. The repository stays private
+until the site is mostly ready to publish.
 
 ## What was asked for, and where it is
 
@@ -74,54 +74,67 @@ over cellars, which open into a cave.
 
 ## Generating
 
-Each level is generated in steps, each from the level's seed, so that a step can be rerolled alone:
+Each level is generated in steps, all from one seed:
 
 1. **Layout:** which cells are floor.
 2. **Joining:** every area reached from the way in, by adding passages where one isn't.
-3. **Edges and ground:** doors, water, lava, rubble.
+3. **Edges and ground:** doors, water, lava, rubble. This never cuts anywhere off.
 4. **Rooms:** numbered from the way in, each given a purpose from the preset (guardroom, shrine).
-5. **Stocking:** encounters, traps, challenges and loot, as thickly as asked.
+5. **Stocking** (Phase 5): encounters, traps, challenges and loot, as thickly as asked.
+
+Everything after joining can be rerolled alone. A new layout or new passages mean new doors and
+rooms too, so those are rerolled together.
 
 There are five layouts, and every preset is one of them with settings:
 
 | Layout | How it's made | Suits |
 | --- | --- | --- |
 | Rooms and passages | rooms placed apart, joined by the shortest set of passages, then a few loops | dungeon, crypt, temple, sewer |
-| Packed rooms | a building split again and again, with thin walls and doors | castle, manor, tower, ship |
+| Packed rooms | a building split again and again, with thin walls and doors; in hexes, rooms grown side by side | castle, manor, tower, ship |
 | Caverns | noise smoothed into caves, then joined | cave, volcano, underworld |
 | Maze | Daedalus's winding and branching mazes | labyrinth, catacombs, mine |
 | Open ground | clearings and paths among obstacles | forest, docks, ruins |
 
 **The promise:** every room can be reached from the way in. If the only way is a secret door, the
-room list says so.
+room list says so. It also says when a change by hand has cut a room off.
+
+**The way in** is one cell on each level, at the edge of the map or somewhere inside, as stairs are.
+It has a tool of its own, to move it or put one in a level drawn by hand.
 
 ### Presets
 
-A preset is data, not code: a layout and its settings, what solid is, colours, grounds, what rooms
-are for, what to stock them with, and which Stele material its inscriptions use. Adding one takes
-one file.
+A preset is data, not code: a layout and its settings, what solid is, its doors and grounds, and what
+rooms are for. Later phases add what to stock them with, and which Stele material its inscriptions
+use. Adding one takes one file, and a line in the list of them.
 
 - **Phase 2, one for each layout:** dungeon, castle, cave, labyrinth, forest.
 - **Phase 7:** underground volcano, docks, crypt, temple, sewers, mine, wizard's tower, ship,
   ruins, underworld.
 - **The game master's own:** any preset's settings can be changed and kept under a new name.
 
-Settings show plain choices first (size, how crowded, how many loops, how dangerous), with the
-layout's own numbers behind **More settings**.
+Settings show plain choices first (how crowded, how many loops, how many doors), with the layout's own
+numbers behind **More settings**. How dangerous it is joins them in Phase 5, when there's something to
+be dangerous.
 
 ### Rerolling without losing work
 
-- 🎲 rerolls the whole level, one step (loot alone, say), one room, or a dragged area.
-- A room or a pin can be **locked**, and rerolling works round it.
-- Anything changed by hand is locked at once. Rerolling says what it will keep.
+- 🎲 rerolls the whole level, one step (its doors and ground, or its names, and later its loot), one
+  room, or a dragged area.
+- A room can be **locked**, and so can any area, and in Phase 3 a pin. Rerolling works round them, and
+  joins them to what it makes. Locks show as faint stripes on the map.
+- Anything changed by hand is locked at once, rock that's been filled back in included. Rerolling
+  says what it will keep. It cuts a passage through locked rock only if a room can't be reached any
+  other way.
+- Rerolling a part starts from the level as it is, not from its first seed, so it never brings back
+  what's been changed.
 - Every reroll can be undone.
 
 ## The editor
 
 - **The map** fills the page. Drag with the select tool to pan, or hold Space or the middle button
   with any tool. Wheel or pinch to zoom, and **Fit** shows the whole level.
-- **Tools:** select, block, paint, erase, doors (and walls) and rooms, then pins and stairs in their
-  phases. Each has a key.
+- **Tools:** select, block, paint, erase, doors (and walls), rooms, the way in, and reroll (which also
+  locks and unlocks), then pins and stairs in their phases. Each has a key.
 - **A block** is a rectangle from corner to corner in squares, and a hexagon grown from its middle in
   hexes. It can have walls round it and become a room, both at once.
 - **A side panel** shows whatever is selected: a room, a pin, or the level when nothing is. On a phone it's a
@@ -371,9 +384,9 @@ src/
     rooms.ts · outline.ts     • where each room is; the line round some cells
     paths.ts                  • what can be reached
     check.ts                  the dungeon check
-    generate/                 a file for each step, and each layout
+    generate/                 • a file for each step, and each layout; what must hold of a level
     stock/ · loot/            filling rooms; loot tables and dice
-  presets/                    a file for each preset, and the list of them
+  presets/                    • a file for each preset, and the list of them
   rules/                      a folder for each set of rules, loaded only when needed; your own lists
   sisters/                    links to Daedalus and Stele
   ui/
@@ -381,7 +394,7 @@ src/
     Home.tsx · Site.tsx       • the home page and its frame
     NewDungeon.tsx · YourDungeons.tsx · OpenDungeon.tsx   • starting, listing and opening dungeons
     IconPicker.tsx · IconCredit.tsx   • choosing a picture; naming its maker
-    editor/                   • the map, its tools, the side panel, and saving as it's built
+    editor/                   • the map, its tools, generating, the side panel, and saving
 ```
 
 ## Milestones
@@ -405,12 +418,19 @@ Daedalus's, with their tests. The site has a placeholder home page. It isn't liv
 - *Changed from the plan:* a level is resized from its right and bottom edges only, and a dungeon open
   in two tabs stops saving in the one that's behind, which can keep its own as a copy.
 
-**Phase 2: Generate one.**
+**Phase 2: Generate one.** *(done; see below for what changed)*
 - The five layouts, joining, doors and ground, and numbered rooms.
 - The first five presets, sizes and settings.
 - Rerolling the level, a step, a room or an area, with locks.
 - *Done when* a thousand seeds for each preset, square and hex, all give levels with every room
   reachable, and a generated castle can have one wing redrawn and the rest rerolled round it.
+- *Checked:* the thousand seeds of each run with the tests, at sizes up to medium, in about ten
+  seconds. In Chrome, a castle's west wing was knocked down and two halls drawn there. Rerolling kept
+  both and joined them to a new castle. Levels of 100 by 100 generate in under half a second, and
+  still pan, zoom and paint at 60 frames a second. A phone was tested by emulation again.
+- *Changed from the plan:* locks are on cells rather than only rooms, so passages and rock can be
+  kept too. The steps that reroll alone are the doors and ground, and the names. Castles in hexes
+  weren't left out after all, as rooms grown side by side suit them.
 
 **Phase 3: Fill it.**
 - Pins of every kind, the room list, search and filters.
@@ -451,7 +471,7 @@ Daedalus's, with their tests. The site has a placeholder home page. It isn't liv
 **Why this order:** drawing comes before generating because the map, its data and undo are needed by
 both. Levels are in the data from Phase 1, so Phase 4 is mostly pages. Rules come straight after
 stocking, before the ten other presets, so that each preset is stocked for both editions once rather
-than gone back over. If pins matter sooner than generating, Phases 2 and 3 can swap.
+than gone back over.
 
 ## Risks
 
@@ -459,12 +479,12 @@ than gone back over. If pins matter sooner than generating, Phases 2 and 3 can s
   memorable is its purpose and contents, so presets need well-written tables, and that's
   most of the work in Phases 5 to 7. Two editions make it larger.
 - **Hexes doubling the work.** Rectangular rooms look ragged on hexes, so hex rooms are grown from
-  their middles instead. Packed rooms suit hexes worst, and may be left out for them.
+  their middles instead. Every new preset has to be looked at on both grids.
 - **Big levels on a phone.** A 100 by 100 level is smooth on a computer, but hasn't been tried on a real
   phone.
 - **Losing work.** See [Saving](#saving).
-- **Too many controls.** Generating should take one click from the home page, with everything else
-  there to be found later.
+- **Too many controls.** Generating takes one click from the home page, and should keep to that, with
+  everything else there to be found later.
 
 ## Decisions
 
@@ -484,10 +504,8 @@ Made while planning, or by Tim where it says so.
 
 ## Open questions
 
-The first decides what comes next.
-
-1. **Generating or pins first,** after drawing? Planned as generating, unless Tim says otherwise.
-2. **Which extras?** Five are planned in. Any could be dropped, or swapped for one in the backlog.
-3. **The name,** when it's time to publish. Suggested so far: **Knossos**, the palace where Daedalus
+1. **Which extras?** Five are planned in. Any could be dropped, or swapped for one in the backlog. The
+   first of them, the dungeon check, is in Phase 3.
+2. **The name,** when it's time to publish. Suggested so far: **Knossos**, the palace where Daedalus
    built the Labyrinth; **Avernus**, the way down to the underworld, though D&D uses it too;
    **Oubliette**, a forgotten dungeon cell; **Hypogeum**, an underground chamber.

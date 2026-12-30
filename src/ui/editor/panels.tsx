@@ -1,5 +1,6 @@
 import { useId, useState } from 'react';
-import { LARGEST, LONGEST, SMALLEST, type Level, type Room } from '../../engine/dungeon';
+import { cellsOf, LARGEST, LONGEST, SMALLEST, type Level, type Room } from '../../engine/dungeon';
+import { reachOf } from '../../engine/paths';
 import { roomPlaces } from '../../engine/rooms';
 import { gridOf } from '../../engine/topology/grid';
 
@@ -16,14 +17,17 @@ interface RoomPanelProps {
   onWrite(change: Partial<Omit<Room, 'id'>>, field: string): void;
   onRenumber(number: number): void;
   onFind(): void;
+  onLock(locked: boolean): void;
+  onReroll(): void;
   onRemove(): void;
   onClose(): void;
 }
 
 /** The selected room: its name, what to read aloud, and the game master's notes. */
-export function RoomPanel({ level, room, number, onWrite, onRenumber, onFind, onRemove, onClose }: RoomPanelProps) {
+export function RoomPanel({ level, room, number, onWrite, onRenumber, onFind, onLock, onReroll, onRemove, onClose }: RoomPanelProps) {
   const id = useId();
   const place = roomPlaces(level).get(room.id);
+  const locked = place !== undefined && cellsOf(level, room.id).every((cell) => level.locked[cell]);
   return (
     <section className="side-panel" aria-label={`Room ${number}`}>
       <div className="row">
@@ -40,6 +44,17 @@ export function RoomPanel({ level, room, number, onWrite, onRenumber, onFind, on
           All rooms
         </button>
       </div>
+      {place && (
+        <div className="row">
+          <label className="check" title="Rerolling the level works round it">
+            <input type="checkbox" checked={locked} onChange={(event) => onLock(event.target.checked)} />
+            <span>Locked</span>
+          </label>
+          <button type="button" disabled={locked} title={locked ? 'Unlock it first' : 'Make this room again'} onClick={onReroll}>
+            🎲 Reroll this room
+          </button>
+        </div>
+      )}
       <div className="field">
         <label htmlFor={`${id}-name`}>Name</label>
         <input id={`${id}-name`} value={room.name} maxLength={LONGEST.name} placeholder="Guardroom" onChange={(event) => onWrite({ name: event.target.value }, 'name')} />
@@ -78,9 +93,11 @@ export function RoomPanel({ level, room, number, onWrite, onRenumber, onFind, on
 /** Every room, numbered as on the map. */
 export function RoomList({ level, onOpen }: { level: Level; onOpen(id: number): void }) {
   const places = roomPlaces(level);
+  const reach = reachOf(level);
   return (
     <section className="side-panel">
       <h2>Rooms</h2>
+      {level.rooms.length > 0 && !reach && <p className="hint">This level has no way in yet. Way in, among the tools, puts one there.</p>}
       {level.rooms.length === 0 ? (
         <p className="hint">None yet. Draw a block to dig one out, or use Rooms on an area you’ve painted.</p>
       ) : (
@@ -90,6 +107,8 @@ export function RoomList({ level, onOpen }: { level: Level; onOpen(id: number): 
               <button type="button" onClick={() => onOpen(room.id)}>
                 {roomTitle(room, i + 1)}
                 {!places.has(room.id) && <span className="hint"> · not on the map</span>}
+                {reach?.get(room.id) === 'secret' && <span className="hint"> · by a secret door</span>}
+                {reach?.get(room.id) === 'none' && <span className="warning"> · can’t be reached</span>}
               </button>
             </li>
           ))}

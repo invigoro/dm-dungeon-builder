@@ -231,6 +231,11 @@ button.primary:hover:not(:disabled) {
   filter: brightness(1.1);
 }
 
+button.small {
+  padding: 0.25rem 0.6rem;
+  font-size: 0.9rem;
+}
+
 .link-button {
   padding: 0.2rem 0.3rem;
   color: var(--accent);
@@ -286,7 +291,85 @@ input[type='number'] {
   width: 4.75rem;
 }
 
+details summary {
+  cursor: pointer;
+}
+
+details[open] > summary {
+  margin-bottom: 0.75rem;
+}
+
+/* A setting from one end to the other, with its name over it. */
+.slider {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 0 0.75rem;
+}
+
+.slider input {
+  grid-column: 1 / -1;
+  grid-row: 2;
+  width: 100%;
+  padding: 0;
+  accent-color: var(--accent);
+}
+
 /* The home page */
+
+.places {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr));
+  gap: 0.6rem;
+}
+
+.place {
+  position: relative;
+  display: grid;
+  grid-template-columns: auto 1fr;
+  column-gap: 0.8rem;
+  align-content: center;
+  padding: 0.6rem 0.8rem;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.place .hint {
+  line-height: 1.25;
+}
+
+.place:hover {
+  background: var(--hover);
+}
+
+.place .icon-thumb {
+  grid-row: 1 / 3;
+  align-self: center;
+  width: 2.4rem;
+  height: 2.4rem;
+}
+
+/* The whole card's the button; the round one itself is only for the keyboard and screen readers. */
+.place input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.place:has(:checked) {
+  border-color: var(--accent);
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+
+.place:has(:checked) .icon-thumb {
+  background: var(--accent);
+}
+
+.place:has(:focus-visible) {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
 
 .panel {
   display: flex;
@@ -342,6 +425,10 @@ input[type='number'] {
 
 .editor {
   --rock: #aca18c;
+  --earth: #a8947a;
+  --grass: #b4c295;
+  --stone: #a3a39f;
+  --trees: #7f9a68;
   --floor: #fffdf8;
   --water: #b5dbe6;
   --deep-water: #6da9c4;
@@ -353,6 +440,7 @@ input[type='number'] {
   --wall: #1f2a30;
   --grid: rgb(31 42 48 / 0.28);
   --texture: rgb(31 42 48 / 0.4);
+  --rock-texture: rgb(31 42 48 / 0.13);
   display: flex;
   flex-direction: column;
   height: 100vh;
@@ -363,6 +451,10 @@ input[type='number'] {
 @media (prefers-color-scheme: dark) {
   .editor {
     --rock: #0d1214;
+    --earth: #17120d;
+    --grass: #16200f;
+    --stone: #14171a;
+    --trees: #0f1f12;
     --floor: #3b474d;
     --water: #2b5f74;
     --deep-water: #1b3f57;
@@ -374,6 +466,7 @@ input[type='number'] {
     --wall: #e8e2d6;
     --grid: rgb(232 226 214 / 0.2);
     --texture: rgb(232 226 214 / 0.35);
+    --rock-texture: rgb(232 226 214 / 0.09);
   }
 }
 
@@ -544,8 +637,24 @@ input[type='number'] {
   fill-rule: evenodd;
 }
 
-.map .rock {
+.map .solid {
   fill: var(--rock);
+}
+
+.map.earth .solid {
+  fill: var(--earth);
+}
+
+.map.grass .solid {
+  fill: var(--grass);
+}
+
+.map.stone .solid {
+  fill: var(--stone);
+}
+
+.map.trees .solid {
+  fill: var(--trees);
 }
 
 .map .floor {
@@ -584,6 +693,36 @@ input[type='number'] {
   fill: none;
   stroke: var(--texture);
   stroke-width: 1.2;
+}
+
+/* What's solid is drawn on too, more faintly. Dots have no length, so their ends make them round. */
+.map .texture.on-solid {
+  fill: none;
+  stroke: var(--rock-texture);
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+
+.map .texture.on-solid.earth {
+  stroke-width: 4;
+}
+
+.map .locked {
+  stroke: var(--accent);
+  stroke-opacity: 0.55;
+  stroke-width: 1.5;
+}
+
+.map .way-in {
+  pointer-events: none;
+}
+
+.map .way-in circle {
+  fill: var(--accent);
+}
+
+.map .way-in path {
+  fill: var(--accent-ink);
 }
 
 .map .grid-lines {

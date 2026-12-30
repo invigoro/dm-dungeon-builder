@@ -1,15 +1,19 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { EDGES, GROUNDS, LONGEST, newId, roomOf, type Dungeon, type Level } from '../../engine/dungeon';
-import { removeRoom, renumberRoom, resize, withLevel, writeRoom } from '../../engine/edit';
+import { cellsOf, EDGES, GROUNDS, LONGEST, newId, roomOf, SOLID, type Dungeon, type Level } from '../../engine/dungeon';
+import { lock, removeRoom, renumberRoom, resize, withLevel, writeRoom } from '../../engine/edit';
 import { begin as beginHistory, change, redo, undo, type History } from '../../engine/history';
+import { generate, rerollOnly, rerollRoom, wholeRooms } from '../../engine/generate/generate';
 import { roomPlaces } from '../../engine/rooms';
 import { begin, blockOf, edgeNear, extend, finish, type Stroke } from '../../engine/stroke';
 import { gridOf } from '../../engine/topology/grid';
 import type { Point } from '../../engine/topology/topology';
 import { download, fileName } from '../../kit/files';
 import { exportFile } from '../../kit/library';
+import { randomSeed } from '../../kit/rng';
 import { SITE_NAME } from '../../kit/site';
+import { PRESETS, presetOf } from '../../presets';
 import { cellsPath, EDGE_NAMES, GROUND_NAMES } from './drawing';
+import { GeneratePanel, type Recipe } from './GeneratePanel';
 import { MapView } from './MapView';
 import { LevelPanel, RoomList, RoomPanel, roomTitle } from './panels';
 import { createSaver, entryOf, type Saving } from './saver';
@@ -40,7 +44,8 @@ const isTyping = (target: EventTarget | null) => target instanceof HTMLElement &
 /** Building a dungeon: its map, the tools to draw it with, and its rooms. */
 export function Editor({ dungeon: opened, last, onOpen, onReload }: EditorProps) {
   const [history, setHistory] = useState<History<Dungeon>>(() => beginHistory(opened));
-  const [settings, setSettings] = useState<Settings>(FIRST_SETTINGS);
+  // A dungeon that's already drawn is opened to look at, and an empty one to draw.
+  const [settings, setSettings] = useState<Settings>(() => (opened.levels[0].ground.every((ground) => ground === SOLID) ? FIRST_SETTINGS : { ...FIRST_SETTINGS, tool: 'select' }));
   const [chosen, setChosen] = useState(0);
   // The pointer's events can come faster than the page draws, so the stroke is kept outside its state too.
   const stroke = useRef<Stroke | null>(null);
@@ -51,6 +56,8 @@ export function Editor({ dungeon: opened, last, onOpen, onReload }: EditorProps)
   const box = useRef<Box>({ width: 0, height: 0 });
   /** On a narrow screen, whether the rooms and level show over the map. */
   const [sheet, setSheet] = useState(false);
+  /** Something to say about what was just done, until the pointer moves on. */
+  const [said, setSaid] = useState('');
 
   const dungeon = history.present;
   // One level for now. More come with Phase 4.
@@ -59,6 +66,7 @@ export function Editor({ dungeon: opened, last, onOpen, onReload }: EditorProps)
   const selected = roomOf(level, chosen);
   const grid = gridOf(level);
   const { extent } = grid;
+  const [recipe, setRecipe] = useState<Recipe>(() => ({ preset: presetOf(level.recipe?.preset) ?? PRESETS[0], settings: level.recipe?.settings ?? {} }));
 
   const apply = (edit: (dungeon: Dungeon) => Dungeon, key: string | null = null) => setHistory((history) => change(history, edit(history.present), key));
   const editLevel = (edit: (level: Level) => Level, key: string | null = null) => apply((dungeon) => withLevel(dungeon, level.id, edit), key);
@@ -115,10 +123,25 @@ export function Editor({ dungeon: opened, last, onOpen, onReload }: EditorProps)
     if (!done) return;
     const { level: drawn, room } = finish(done);
     editLevel(() => drawn);
+    if (done.action.tool === 'reroll') reroll((making) => generate(level, making, blockOf(done)));
     if (room !== 0) setChosen(room);
     // Clicking a room that's already one opens it.
     else if (done.action.tool === 'area') setChosen(roomUnder(grid.centre(done.cells[0])));
   }
+  /** Makes something again at random, and says so if it was all locked. */
+  function reroll(make: (making: Recipe & { seed: number }) => Level): Level {
+    const next = make({ ...recipe, seed: randomSeed() });
+    setSaid(next === level ? 'Everything there is locked, so nothing’s changed.' : '');
+    editLevel(() => next);
+    return next;
+  }
+  function rerollChosen() {
+    if (!selected) return;
+    const next = reroll((making) => rerollRoom(level, making, chosen));
+    // The room that's taken its number.
+    setChosen(next.rooms[selected.number - 1]?.id ?? 0);
+  }
+
   function onTap(at: Point) {
     const room = roomUnder(at);
     setChosen(room);
@@ -126,6 +149,7 @@ export function Editor({ dungeon: opened, last, onOpen, onReload }: EditorProps)
   }
 
   const preview = useMemo(() => {
+    if (drawing?.action.tool === 'reroll') return cellsPath(level, wholeRooms(level, blockOf(drawing)));
     const at = hovering;
     if (!at || !action || spaced) return '';
     if (action.tool === 'edge') {
@@ -137,11 +161,12 @@ export function Editor({ dungeon: opened, last, onOpen, onReload }: EditorProps)
     }
     const cell = grid.at(at);
     return cell < 0 ? '' : cellsPath(level, [cell]);
-  }, [hovering, action?.tool, level, spaced]);
+  }, [hovering, drawing, action?.tool, level, spaced]);
 
   /** What's under the pointer, or how big the block being dragged is. */
   function status(): string {
     const cell = grid.topology.cell;
+    if (said) return said;
     if (drawing?.action.tool === 'block') {
       const cells = blockOf(drawing);
       const places = cells.map((each) => grid.place(each));
@@ -289,6 +314,8 @@ export function Editor({ dungeon: opened, last, onOpen, onReload }: EditorProps)
             view={view}
             onView={setView}
             onBox={onBox}
+            solid={presetOf(level.recipe?.preset)?.solid ?? 'rock'}
+            showLocks={settings.tool === 'reroll'}
             selected={selected ? chosen : 0}
             preview={preview}
             panning={action === null || spaced}
@@ -297,9 +324,12 @@ export function Editor({ dungeon: opened, last, onOpen, onReload }: EditorProps)
             onEnd={onEnd}
             onCancel={() => draw(null)}
             onTap={onTap}
-            onHover={setHovering}
+            onHover={(at) => {
+              setHovering(at);
+              if (at) setSaid('');
+            }}
           />
-          {bare && !drawing && <p className="map-hint">Drag on the map to dig out the first room.</p>}
+          {bare && !drawing && <p className="map-hint">Drag on the map to dig out the first room, or generate a level.</p>}
           <div className="map-buttons">
             <button type="button" aria-label="Closer" title="Closer (+)" onClick={() => zoomBy(1.25)}>
               +
@@ -330,6 +360,8 @@ export function Editor({ dungeon: opened, last, onOpen, onReload }: EditorProps)
                 setSheet(false);
                 find(chosen);
               }}
+              onLock={(locked) => editLevel((level) => lock(level, cellsOf(level, chosen), locked))}
+              onReroll={rerollChosen}
               onRemove={() => {
                 editLevel((level) => removeRoom(level, chosen));
                 setChosen(0);
@@ -338,6 +370,17 @@ export function Editor({ dungeon: opened, last, onOpen, onReload }: EditorProps)
             />
           ) : (
             <>
+              <GeneratePanel
+                level={level}
+                recipe={recipe}
+                onChange={setRecipe}
+                onGenerate={() => {
+                  setSheet(false);
+                  reroll((making) => generate(level, making));
+                }}
+                onRerollOnly={(what) => reroll((making) => rerollOnly(level, making, what))}
+                onUnlock={() => editLevel((level) => lock(level, [...level.locked.keys()], false))}
+              />
               <RoomList
                 level={level}
                 onOpen={(id) => {

@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, type PointerEvent } from 'react';
 import type { Level } from '../../engine/dungeon';
+import type { Solid } from '../../engine/generate/settings';
 import { roomPlaces } from '../../engine/rooms';
 import { gridOf } from '../../engine/topology/grid';
 import { CELL, type Point } from '../../engine/topology/topology';
@@ -13,6 +14,10 @@ interface MapViewProps {
   onView(change: (view: View) => View): void;
   /** How big the map's window is, when it's first known and whenever it changes. */
   onBox(box: Box): void;
+  /** What solid cells look like. */
+  solid: Solid;
+  /** Whether to show which cells are locked. */
+  showLocks: boolean;
   /** The room picked out, or 0. */
   selected: number;
   /** Something to draw over the map: where the pointer would act. */
@@ -36,12 +41,12 @@ const STILL = 5;
 const FINEST = 7;
 
 /** The map: drawn, dragged, zoomed and drawn on. */
-export function MapView({ level, view, onView, onBox, selected, preview, panning, onStart, onMove, onEnd, onCancel, onTap, onHover }: MapViewProps) {
+export function MapView({ level, view, onView, onBox, solid, showLocks, selected, preview, panning, onStart, onMove, onEnd, onCancel, onTap, onHover }: MapViewProps) {
   const svg = useRef<SVGSVGElement>(null);
   const pointers = useRef(new Map<number, Point>());
   const doing = useRef<'nothing' | 'panning' | 'drawing' | 'pinching'>('nothing');
   const moved = useRef(0);
-  const { kind, width, height, ground, edges, roomAt, rooms } = level;
+  const { kind, width, height, ground, edges, roomAt, rooms, locked, wayIn } = level;
   const { extent, topology } = gridOf(level);
 
   // Drawn again only when what they're made from changes, so that panning and zooming cost nothing.
@@ -51,10 +56,13 @@ export function MapView({ level, view, onView, onBox, selected, preview, panning
   const places = useMemo(() => roomPlaces(level), [kind, width, height, roomAt]);
   const picked = useMemo(() => (selected === 0 ? '' : cellsPath(level, [...roomAt.keys()].filter((cell) => roomAt[cell] === selected))), [kind, width, height, roomAt, selected]);
 
+  const locks = useMemo(() => (showLocks ? cellsPath(level, [...locked.keys()].filter((cell) => locked[cell])) : ''), [kind, width, height, locked, showLocks]);
+
   const layers = useMemo(
     () => (
       <>
-        <rect className="rock" width={extent.width} height={extent.height} />
+        <rect className="solid" width={extent.width} height={extent.height} />
+        <rect style={{ fill: `url(#solid-${solid})` }} width={extent.width} height={extent.height} />
         <path className="ground floor" d={open} />
         {grounds.map(({ ground, path }) => (
           <g key={ground}>
@@ -64,7 +72,7 @@ export function MapView({ level, view, onView, onBox, selected, preview, panning
         ))}
       </>
     ),
-    [open, grounds, extent.width, extent.height],
+    [open, grounds, solid, extent.width, extent.height],
   );
   const lines = useMemo(() => <path style={{ fill: 'url(#grid-lines)' }} d={open} />, [open]);
   const walls = useMemo(
@@ -177,12 +185,13 @@ export function MapView({ level, view, onView, onBox, selected, preview, panning
   }
 
   const { tile } = topology;
+  const entrance = wayIn < 0 ? null : gridOf(level).centre(wayIn);
   // Numbers keep a readable size on the screen as the map gets smaller, up to the size of a cell or two.
   const number = Math.min(Math.max(15, 12 / view.scale), CELL * 1.6);
   return (
     <svg
       ref={svg}
-      className={panning ? 'map panning' : 'map'}
+      className={`map ${solid}${panning ? ' panning' : ''}`}
       role="group"
       aria-label="The map"
       onPointerDown={onPointerDown}
@@ -201,7 +210,15 @@ export function MapView({ level, view, onView, onBox, selected, preview, panning
         {layers}
         {view.scale * CELL >= FINEST && lines}
         <path className="picked" d={picked} />
+        <path style={{ fill: 'url(#locked)' }} d={locks} />
         {walls}
+        {entrance && (
+          <g className="way-in" transform={`translate(${entrance.x} ${entrance.y}) scale(${number / 15})`}>
+            <title>The way in</title>
+            <circle r={13} />
+            <path d="M0 9L-8 0H-3V-8H3V0H8Z" />
+          </g>
+        )}
         <g className="room-numbers" fontSize={number}>
           {rooms.map((room, i) => {
             const place = places.get(room.id);
@@ -221,11 +238,11 @@ export function MapView({ level, view, onView, onBox, selected, preview, panning
   );
 }
 
-/** What each kind of ground has drawn over its colour, so that they can be told apart without it. */
+/** What each kind of ground has drawn over its colour, so that they can be told apart without it; and what's solid, and what's locked. */
 function Textures() {
-  const texture = (ground: string, size: number, lines: string) => (
-    <pattern id={`ground-${ground}`} patternUnits="userSpaceOnUse" width={size} height={size}>
-      <path className={`texture ${ground}`} d={lines} />
+  const texture = (ground: string, size: number, lines: string, kind = 'ground') => (
+    <pattern id={`${kind}-${ground}`} patternUnits="userSpaceOnUse" width={size} height={size}>
+      <path className={`texture ${kind === 'solid' ? 'on-solid ' : ''}${ground}`} d={lines} />
     </pattern>
   );
   return (
@@ -237,6 +254,14 @@ function Textures() {
       {texture('rubble', 26, 'M4 5l5 -1l2 4l-4 3l-4 -2zM16 14l4 -2l4 3l-2 5l-5 0zM17 3l3 0l1 3l-3 1zM5 18l3 1l0 3l-4 0z')}
       {texture('undergrowth', 24, 'M6 11v-6M6 11l-4 -4M6 11l4 -4M18 22v-6M18 22l-4 -4M18 22l4 -4')}
       {texture('planks', 20, 'M0 0H20M0 10H20M6 0V10M16 10V20')}
+      {texture('rock', 60, 'M8 14l10 -5l9 6M36 30l7 -8l10 3M12 44l8 5l11 -4M44 52l6 -4', 'solid')}
+      {texture('earth', 40, 'M6 8v.01M20 4v.01M31 14v.01M12 22v.01M26 28v.01M5 34v.01M36 36v.01', 'solid')}
+      {texture('grass', 44, 'M8 14l-2 -6M8 14l2 -6M30 34l-2 -6M30 34l2 -6M32 10l-1 -4M32 10l2 -4M10 38l-1 -4M10 38l2 -4', 'solid')}
+      {texture('stone', 40, 'M0 0H40M0 20H40M10 0V20M30 20V40', 'solid')}
+      {texture('trees', 46, 'M4 12a8 8 0 1 0 16 0a8 8 0 1 0 -16 0M26 32a9 9 0 1 0 18 0a9 9 0 1 0 -18 0M27 8a5 5 0 1 0 10 0a5 5 0 1 0 -10 0M5 34a6 6 0 1 0 12 0a6 6 0 1 0 -12 0', 'solid')}
+      <pattern id="locked" patternUnits="userSpaceOnUse" width={12} height={12}>
+        <path className="locked" d="M0 12L12 0M-3 3L3 -3M9 15L15 9" />
+      </pattern>
     </>
   );
 }

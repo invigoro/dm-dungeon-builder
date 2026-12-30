@@ -11,6 +11,8 @@ export const TOOLS = [
   { id: 'erase', name: 'Erase', key: 'e', icon: 'M9 19l-5 -5l9 -9l7 7l-7 7zM8 10l7 7M9 19h11' },
   { id: 'edge', name: 'Doors', key: 'd', icon: 'M6 20v-16h12v16M3 20h18M14.5 12v1' },
   { id: 'room', name: 'Rooms', key: 'r', icon: 'M4 5h16v14h-16zM11 10l2 -1.5v7' },
+  { id: 'way-in', name: 'Way in', key: 'w', icon: 'M12 3v11M7 9.5l5 5l5 -5M4 20h16' },
+  { id: 'reroll', name: 'Reroll', key: 'g', icon: 'M5 5h14v14h-14zM9 9v.01M15 9v.01M12 12v.01M9 15v.01M15 15v.01' },
 ] as const;
 export type Tool = (typeof TOOLS)[number]['id'];
 
@@ -24,9 +26,11 @@ export interface Settings {
   edge: Edge;
   /** What the room tool does: makes an area a room, or puts cells in the selected room or takes them out of any. */
   rooms: 'area' | 'add' | 'take';
+  /** What dragging with the reroll tool does to an area: makes it again, or keeps it from being, or lets it be. */
+  reroll: 'reroll' | 'keep' | 'free';
 }
 
-export const FIRST_SETTINGS: Settings = { tool: 'block', ground: 'floor', blockGround: 'floor', walls: true, asRoom: true, edge: 'door', rooms: 'area' };
+export const FIRST_SETTINGS: Settings = { tool: 'block', ground: 'floor', blockGround: 'floor', walls: true, asRoom: true, edge: 'door', rooms: 'area', reroll: 'reroll' };
 
 /** What a stroke would do now, or null when dragging moves the map instead, or there's no room to add to. */
 export function actionOf(settings: Settings, selected: number): Action | null {
@@ -45,6 +49,10 @@ export function actionOf(settings: Settings, selected: number): Action | null {
       if (settings.rooms === 'area') return { tool: 'area' };
       if (settings.rooms === 'take') return { tool: 'assign', room: 0 };
       return selected === 0 ? null : { tool: 'assign', room: selected };
+    case 'way-in':
+      return { tool: 'way-in' };
+    case 'reroll':
+      return settings.reroll === 'reroll' ? { tool: 'reroll' } : { tool: 'lock', locked: settings.reroll === 'keep' };
   }
 }
 
@@ -118,6 +126,24 @@ export function Toolbar({ settings, onChange, kind, room }: ToolbarProps) {
               {settings.rooms === 'area' && 'It fills out to the walls and doors.'}
               {settings.rooms === 'add' && (room ? `Adding to ${room}.` : 'Click a room first, to choose it.')}
               {settings.rooms === 'take' && 'The cells stay open.'}
+            </span>
+          </>
+        )}
+        {settings.tool === 'way-in' && <span className="hint">Click where the level’s entered. Rooms are numbered from there. Click it again to take it away.</span>}
+        {settings.tool === 'reroll' && (
+          <>
+            <label>
+              Dragging{' '}
+              <select value={settings.reroll} onChange={(event) => set({ reroll: event.target.value as Settings['reroll'] })}>
+                <option value="reroll">rerolls an area</option>
+                <option value="keep">locks an area</option>
+                <option value="free">unlocks an area</option>
+              </select>
+            </label>
+            <span className="hint">
+              {settings.reroll === 'reroll' && 'With every room it touches. What’s striped is locked, and stays.'}
+              {settings.reroll === 'keep' && 'What’s striped is locked: rerolling works round it.'}
+              {settings.reroll === 'free' && 'Rerolling can then replace what’s there, and anything written about it.'}
             </span>
           </>
         )}
