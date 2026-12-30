@@ -117,6 +117,11 @@ describe('the two editions', () => {
     expect(differ).toEqual([]);
   });
 
+  it('agree on how dangerous whoever’s in both is, and on how rare everything is but one', () => {
+    expect(rules.monsters.filter(({ name, danger }) => (rules2024.monster(name)?.danger ?? danger) !== danger)).toEqual([]);
+    expect(rules.magic.filter(({ name, rarity }) => (rules2024.magicItem(name)?.rarity ?? rarity) !== rarity).map(({ name }) => name)).toEqual(['potion of invisibility']);
+  });
+
   it('have everyone who has ways of their own', () => {
     expect(WAYWARD.filter((name) => !editions.some((rules) => rules.monster(name)))).toEqual([]);
   });

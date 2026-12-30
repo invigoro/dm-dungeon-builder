@@ -7,10 +7,12 @@ import { find, NO_FILTER, type Filter } from '../../engine/find';
 import { begin as beginHistory, change, redo, undo, type History } from '../../engine/history';
 import { generate, rerollOnly, rerollRoom, wholeRooms } from '../../engine/generate/generate';
 import { addLevel, moveLevel, removeLevel, type Adding } from '../../engine/levels';
-import type { LootTable } from '../../engine/loot/tables';
+import { canRoll, type LootTable } from '../../engine/loot/tables';
 import { detailsOf, KIND_NAMES, MOST_ROWS, pinAt, pinOf, pinTitle, type Item, type Pin } from '../../engine/pins';
 import { roomPlaces } from '../../engine/rooms';
+import { changeRules, replace, settle, strays, swap, type Changing } from '../../engine/stock/changeover';
 import { asUsed } from '../../engine/stock/lists';
+import { canMeet } from '../../engine/stock/rosters';
 import { anotherItem, fill, isLoose, makeUpPin, refill, rerollItem, type Stocking } from '../../engine/stock/stock';
 import { begin, blockOf, doorNear, edgeNear, extend, finish, type Action, type Stroke } from '../../engine/stroke';
 import { gridOf } from '../../engine/topology/grid';
@@ -25,7 +27,8 @@ import { dungeonFile } from '../carrying';
 import { IconCredit } from '../IconCredit';
 import { rosters as rosterStore } from '../rosters';
 import { tables as tableStore } from '../tables';
-import { useSupplies } from '../useSupplies';
+import { useOthers, useSupplies } from '../useSupplies';
+import { Changeover } from './Changeover';
 import { cellsPath, EDGE_NAMES, GROUND_NAMES, sidesPath } from './drawing';
 import { FillPanel, type Stock } from './FillPanel';
 import { GeneratePanel, type Recipe } from './GeneratePanel';
@@ -123,6 +126,12 @@ export function Editor({ dungeon: opened, last, onOpen, onReload }: EditorProps)
   const { ready, failed, retry } = useSupplies(dungeon.rules, dungeon.money);
   const { lists: tables } = tableStore.use();
   const { lists: rosters } = rosterStore.use();
+  const using = useMemo(() => ({ tables: asUsed(tables, dungeon.lists), rosters: asUsed(rosters, dungeon.lists) }), [tables, rosters, dungeon.lists]);
+  /** Whether any of what's in it may be from the rules it had before, and what is. */
+  const isChanged = dungeon.was !== null;
+  const { ready: others, failed: lost, retry: findOthers } = useOthers(dungeon.rules, isChanged);
+  const changing = useMemo((): Changing | null => (isChanged && ready && others ? { now: ready.rules, others, ...using } : null), [isChanged, ready, others, using]);
+  const left = useMemo(() => (changing ? strays(dungeon, changing) : []), [dungeon.levels, changing]);
   /** What's been chosen to fill each level with, in the same way. Unless it's said, that goes with the kind of place. */
   const [stocks, setStocks] = useState<Readonly<Record<string, Partial<Stock>>>>({});
   const stock: Stock = {
@@ -259,6 +268,14 @@ export function Editor({ dungeon: opened, last, onOpen, onReload }: EditorProps)
     const same = next.pins.length === level.pins.length && next.pins.every((pin, i) => pin === level.pins[i]);
     setSaid(same ? 'Everything there is yours or locked, so nothing’s changed.' : '');
     if (!same) editLevel(() => next);
+  }
+  /** Puts something else in place of what's left from the old rules, which has to be from the game master's lists if everything is. */
+  function replaceLeft(keys: ReadonlySet<string>) {
+    const contents = ready?.contents[stock.preset];
+    if (!changing || !contents) return;
+    const { party, own } = dungeon;
+    const place = ({ stock, recipe }: Level) => stock?.preset ?? recipe?.preset ?? PRESETS[0].id;
+    apply((dungeon) => replace(dungeon, keys, { ...changing, party, own, place, contents, kinds: PRESETS, seed: randomSeed() }));
   }
   /** Rolls some of the chosen pin's loot, on whatever it's set to be rolled on. */
   function rollLoot(id: number, roll: (items: readonly Item[], making: Stocking, table: LootTable | null) => Item[]) {
@@ -697,7 +714,23 @@ export function Editor({ dungeon: opened, last, onOpen, onReload }: EditorProps)
                 stock={stock}
                 onChange={(change) => setStocks({ ...stocks, [level.id]: { ...stocks[level.id], ...change } })}
                 onParty={(party) => apply((dungeon) => ({ ...dungeon, party }), 'party')}
-                onRules={(rules) => apply((dungeon) => ({ ...dungeon, rules }), 'rules')}
+                onRules={(rules) => apply((dungeon) => changeRules(dungeon, rules), 'rules')}
+                changeover={
+                  <Changeover
+                    dungeon={dungeon}
+                    strays={left}
+                    failed={lost}
+                    onRetry={findOthers}
+                    can={{
+                      creature: !(dungeon.own.creatures || dungeon.rules === 'other') || using.rosters.some((roster) => roster.mixed && canMeet(roster)),
+                      item: !(dungeon.own.loot || dungeon.rules === 'other') || using.tables.some((table) => table.mixed && canRoll(table)),
+                    }}
+                    onOpen={({ level: id, pin }) => goTo({ what: 'pin', id: pin }, levelOf(dungeon, id) ?? level)}
+                    onSwap={(keys) => changing && apply((dungeon) => swap(dungeon, keys, changing))}
+                    onReplace={replaceLeft}
+                    onLeave={() => apply(settle)}
+                  />
+                }
                 onUsing={(change, field) => apply((dungeon) => ({ ...dungeon, ...change }), field)}
                 onFill={() => fillUp()}
                 onUnlock={() => editLevel((level) => level.pins.reduce((level, { id }) => lockPin(level, id, false), level))}

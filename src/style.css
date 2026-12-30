@@ -894,6 +894,45 @@ details[open] > summary {
   border-color: var(--accent);
 }
 
+/* What's left from a dungeon's old rules. */
+.changeover {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  padding: 0.75rem;
+  border: 1px solid var(--accent);
+  border-radius: 8px;
+}
+
+.changeover:focus {
+  outline: none;
+}
+
+.changeover p {
+  margin: 0;
+}
+
+.strays {
+  max-height: 18rem;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.strays li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.25rem 0;
+}
+
+.strays li > button {
+  flex: none;
+  padding: 0.2rem 0.6rem;
+}
+
 /* What a level comes to. */
 .sums {
   display: grid;

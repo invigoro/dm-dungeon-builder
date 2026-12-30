@@ -74,7 +74,7 @@ const ORDER = ['low', 'moderate', 'high', 'beyond'] as const;
 const near = (is: Measure['hard'] | null, wanted: Hardness) => (is === null ? 0.4 : is === 'beyond' ? 0.01 : [1, 0.05, 0.01][Math.abs(ORDER.indexOf(is) - ORDER.indexOf(wanted))]);
 
 /** A name with a capital where another has one. */
-const asTyped = (name: string, typed: string) => (/^\p{Lu}/u.test(typed) ? name.charAt(0).toUpperCase() + name.slice(1) : name);
+export const asTyped = (name: string, typed: string) => (/^\p{Lu}/u.test(typed) ? name.charAt(0).toUpperCase() + name.slice(1) : name);
 
 /** One line made into an encounter, with as many of each as it says, or as suits the party. */
 function meet(row: RosterRow, wanted: Hardness, party: Party, rules: Ruleset, random: Random): OwnEncounter & { is: Measure['hard'] | null } {

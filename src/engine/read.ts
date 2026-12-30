@@ -260,7 +260,7 @@ export function readDungeon(data: unknown): Dungeon | null {
     ...readGame(input),
     party: readParty(input.party),
     ...readUsing(input),
-    was: RULES.find((rules) => rules === input.was && rules !== 'other' && rules !== input.rules) ?? null,
+    was: RULES.find((rules) => rules === input.was && rules !== 'other') ?? null,
     levels: joined,
   };
 }

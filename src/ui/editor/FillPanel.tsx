@@ -1,4 +1,4 @@
-import { useId, useMemo } from 'react';
+import { useId, useMemo, type ReactNode } from 'react';
 import type { Dungeon, Level, Rules } from '../../engine/dungeon';
 import { tallyOf, type Tally } from '../../engine/loot/loot';
 import { written } from '../../engine/loot/dice';
@@ -41,6 +41,8 @@ interface FillPanelProps {
   onChange(change: Partial<Stock>): void;
   onParty(party: Party): void;
   onRules(rules: Rules): void;
+  /** What's left from its old rules, if they've been changed. */
+  changeover: ReactNode;
   /** Changes what another game's money is called, or where creatures and loot come from. */
   onUsing(change: Partial<Pick<Dungeon, 'money' | 'own' | 'lists'>>, field: string): void;
   onFill(): void;
@@ -49,7 +51,7 @@ interface FillPanelProps {
 }
 
 /** Filling the level with encounters, traps, loot and the rest, and what it comes to. */
-export function FillPanel({ dungeon, level, ready, failed, onRetry, stock, onChange, onParty, onRules, onUsing, onFill, onUnlock }: FillPanelProps) {
+export function FillPanel({ dungeon, level, ready, failed, onRetry, stock, onChange, onParty, onRules, changeover, onUsing, onFill, onUnlock }: FillPanelProps) {
   const id = useId();
   const { party } = dungeon;
   const isOther = dungeon.rules === 'other';
@@ -69,6 +71,7 @@ export function FillPanel({ dungeon, level, ready, failed, onRetry, stock, onCha
     <section className="side-panel" aria-label="Fill">
       <h2>Fill</h2>
       <RulesFields game={dungeon} onRules={onRules} onMoney={(money) => onUsing({ money }, 'money')} />
+      {changeover}
       {!isOther && (
         <div className="row party">
           <span>For</span>
