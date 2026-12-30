@@ -1,8 +1,12 @@
-import { useId, useState } from 'react';
+import { useId, useMemo, useState } from 'react';
+import { checkLevel, type Finding } from '../../engine/check';
 import { cellsOf, LARGEST, LONGEST, SMALLEST, type Level, type Room } from '../../engine/dungeon';
+import { find, NO_FILTER, type Filter } from '../../engine/find';
 import { reachOf } from '../../engine/paths';
+import { KIND_NAMES, PIN_KINDS, pinAt, pinsIn, pinTitle, type Pin, type PinKind } from '../../engine/pins';
 import { roomPlaces } from '../../engine/rooms';
 import { gridOf } from '../../engine/topology/grid';
+import { Badge } from './pinLooks';
 
 /** A room as it's listed: "3. Shrine", or "3. Unnamed room". */
 export const roomTitle = (room: Room, number: number) => `${number}. ${room.name.trim() || 'Unnamed room'}`;
@@ -19,14 +23,19 @@ interface RoomPanelProps {
   onFind(): void;
   onLock(locked: boolean): void;
   onReroll(): void;
+  onOpenPin(id: number): void;
+  /** Puts a new pin somewhere in the room. */
+  onAddPin(cell: number, kind: PinKind): void;
   onRemove(): void;
   onClose(): void;
 }
 
-/** The selected room: its name, what to read aloud, and the game master's notes. */
-export function RoomPanel({ level, room, number, onWrite, onRenumber, onFind, onLock, onReroll, onRemove, onClose }: RoomPanelProps) {
+/** The selected room: its name, what's in it, what to read aloud, and the game master's notes. */
+export function RoomPanel({ level, room, number, onWrite, onRenumber, onFind, onLock, onReroll, onOpenPin, onAddPin, onRemove, onClose }: RoomPanelProps) {
   const id = useId();
   const place = roomPlaces(level).get(room.id);
+  const [adding, setAdding] = useState<PinKind>('encounter');
+  const pins = pinsIn(level, room.id);
   const locked = place !== undefined && cellsOf(level, room.id).every((cell) => level.locked[cell]);
   return (
     <section className="side-panel" aria-label={`Room ${number}`}>
@@ -59,6 +68,27 @@ export function RoomPanel({ level, room, number, onWrite, onRenumber, onFind, on
         <label htmlFor={`${id}-name`}>Name</label>
         <input id={`${id}-name`} value={room.name} maxLength={LONGEST.name} placeholder="Guardroom" onChange={(event) => onWrite({ name: event.target.value }, 'name')} />
       </div>
+      {pins.length > 0 && (
+        <ul className="room-list" aria-label="In this room">
+          {pins.map((pin) => (
+            <PinItem key={pin.id} pin={pin} onOpen={onOpenPin} />
+          ))}
+        </ul>
+      )}
+      {place && (
+        <div className="row">
+          <select aria-label="Kind of pin to add" value={adding} onChange={(event) => setAdding(event.target.value as PinKind)}>
+            {PIN_KINDS.map((kind) => (
+              <option key={kind} value={kind}>
+                {KIND_NAMES[kind]}
+              </option>
+            ))}
+          </select>
+          <button type="button" disabled={pinAt(level, place.middle) !== null} title={pinAt(level, place.middle) ? 'There’s a pin everywhere already' : 'Put one in this room'} onClick={() => onAddPin(place.middle, adding)}>
+            Add it here
+          </button>
+        </div>
+      )}
       <div className="field">
         <label htmlFor={`${id}-aloud`}>Read aloud</label>
         <textarea
@@ -90,29 +120,136 @@ export function RoomPanel({ level, room, number, onWrite, onRenumber, onFind, on
   );
 }
 
-/** Every room, numbered as on the map. */
-export function RoomList({ level, onOpen }: { level: Level; onOpen(id: number): void }) {
-  const places = roomPlaces(level);
-  const reach = reachOf(level);
+/** A pin in a list. */
+function PinItem({ pin, onOpen }: { pin: Pin; onOpen(id: number): void }) {
+  return (
+    <li>
+      <button type="button" className="pin-item" aria-label={`${KIND_NAMES[pin.kind]}: ${pinTitle(pin)}`} onClick={() => onOpen(pin.id)}>
+        <Badge kind={pin.kind} icon={pin.icon} />
+        <span>{pinTitle(pin)}</span>
+      </button>
+    </li>
+  );
+}
+
+interface RoomListProps {
+  level: Level;
+  filter: Filter;
+  onFilter(filter: Filter): void;
+  onOpen(id: number): void;
+  onOpenPin(id: number): void;
+}
+
+/** Every room, numbered as on the map, with what's in each; or only those that are being looked for. */
+export function RoomList({ level, filter, onFilter, onOpen, onOpenPin }: RoomListProps) {
+  const places = useMemo(() => roomPlaces(level), [level]);
+  const reach = useMemo(() => reachOf(level), [level]);
+  const found = useMemo(() => find(level, filter), [level, filter]);
+  const counts = PIN_KINDS.map((kind) => [kind, level.pins.filter((pin) => pin.kind === kind).length] as const).filter(([kind, count]) => count > 0 || filter.kinds.includes(kind));
+  const listed = (room: number) => pinsIn(level, room).filter((pin) => !found || found.pins.has(pin.id));
+  const outside = listed(0);
+  const pinList = (pins: readonly Pin[], label: string) =>
+    pins.length > 0 && (
+      <ul aria-label={label}>
+        {pins.map((pin) => (
+          <PinItem key={pin.id} pin={pin} onOpen={onOpenPin} />
+        ))}
+      </ul>
+    );
   return (
     <section className="side-panel">
       <h2>Rooms</h2>
-      {level.rooms.length > 0 && !reach && <p className="hint">This level has no way in yet. Way in, among the tools, puts one there.</p>}
-      {level.rooms.length === 0 ? (
-        <p className="hint">None yet. Draw a block to dig one out, or use Rooms on an area you’ve painted.</p>
-      ) : (
-        <ol className="room-list">
-          {level.rooms.map((room, i) => (
-            <li key={room.id}>
-              <button type="button" onClick={() => onOpen(room.id)}>
-                {roomTitle(room, i + 1)}
-                {!places.has(room.id) && <span className="hint"> · not on the map</span>}
-                {reach?.get(room.id) === 'secret' && <span className="hint"> · by a secret door</span>}
-                {reach?.get(room.id) === 'none' && <span className="warning"> · can’t be reached</span>}
+      {(level.rooms.length > 0 || level.pins.length > 0) && (
+        <input type="search" aria-label="Search the rooms and pins" placeholder="Search the rooms and pins" value={filter.text} onChange={(event) => onFilter({ ...filter, text: event.target.value })} />
+      )}
+      {counts.length > 0 && (
+        <div className="kinds" role="group" aria-label="Show only">
+          {counts.map(([kind, count]) => {
+            const only = filter.kinds.includes(kind);
+            return (
+              <button
+                key={kind}
+                type="button"
+                aria-pressed={only}
+                aria-label={`${KIND_NAMES[kind]}, ${count}`}
+                title={`${only ? 'Show the rest too' : 'Show only these'}: ${KIND_NAMES[kind].toLowerCase()}`}
+                onClick={() => onFilter({ ...filter, kinds: only ? filter.kinds.filter((each) => each !== kind) : [...filter.kinds, kind] })}
+              >
+                <Badge kind={kind} />
+                {count}
               </button>
-            </li>
-          ))}
+            );
+          })}
+        </div>
+      )}
+      {found && (
+        <p className="hint" role="status">
+          {found.rooms.size === 0 && found.pins.size === 0
+            ? 'Nothing’s like that.'
+            : `Found ${[found.rooms.size > 0 && count(found.rooms.size, 'room'), found.pins.size > 0 && count(found.pins.size, 'pin')].filter(Boolean).join(' and ')}.`}{' '}
+          <button type="button" className="link-button" onClick={() => onFilter(NO_FILTER)}>
+            Show everything
+          </button>
+        </p>
+      )}
+      {level.rooms.length > 0 && !reach && <p className="hint">This level has no way in yet. Way in, among the tools, puts one there.</p>}
+      {level.rooms.length === 0 && !found && <p className="hint">None yet. Draw a block to dig one out, or use Rooms on an area you’ve painted.</p>}
+      {level.rooms.length > 0 && (
+        <ol className="room-list" aria-label="Rooms">
+          {level.rooms.map(
+            (room, i) =>
+              (!found || found.rooms.has(room.id)) && (
+                <li key={room.id}>
+                  <button type="button" onClick={() => onOpen(room.id)}>
+                    {roomTitle(room, i + 1)}
+                    {!places.has(room.id) && <span className="hint"> · not on the map</span>}
+                    {reach?.get(room.id) === 'secret' && <span className="hint"> · by a secret door</span>}
+                    {reach?.get(room.id) === 'none' && <span className="warning"> · can’t be reached</span>}
+                  </button>
+                  {pinList(listed(room.id), `In room ${i + 1}`)}
+                </li>
+              ),
+          )}
         </ol>
+      )}
+      {outside.length > 0 && (
+        <div className="room-list">
+          <span className="hint">Not in any room</span>
+          {pinList(outside, 'Not in any room')}
+        </div>
+      )}
+    </section>
+  );
+}
+
+/** What the dungeon check finds, each with a way to whatever it's about. */
+export function CheckPanel({ level, onOpen }: { level: Level; onOpen(about: NonNullable<Finding['about']>): void }) {
+  const findings = useMemo(() => checkLevel(level), [level]);
+  if (findings.length === 0 && level.rooms.length + level.pins.length === 0) return null;
+  return (
+    <section className="side-panel">
+      <h2>Check</h2>
+      {findings.length === 0 ? (
+        <p className="hint">Nothing looks wrong. Everything can be reached, and no pin’s been left blank.</p>
+      ) : (
+        <details>
+          <summary>
+            {findings.length} {findings.length === 1 ? 'thing' : 'things'} to look at
+          </summary>
+          <ul className="room-list">
+            {findings.map(({ says, about }) => (
+              <li key={says + about?.id}>
+                {about ? (
+                  <button type="button" onClick={() => onOpen(about)}>
+                    {says}
+                  </button>
+                ) : (
+                  <p>{says}</p>
+                )}
+              </li>
+            ))}
+          </ul>
+        </details>
       )}
     </section>
   );

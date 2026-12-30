@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { centred, CLOSEST, FARTHEST, fit, held, pan, toMap, zoom } from './view';
+import { centred, clearOf, CLOSEST, FARTHEST, fit, held, markSize, pan, toMap, zoom } from './view';
 
 const MAP = { width: 1200, height: 800 };
 const BOX = { width: 600, height: 500 };
@@ -47,5 +47,16 @@ describe('the view', () => {
     expect(view.scale).toBe(0.5);
     expect(toMap(view, { x: 300, y: 250 })).toEqual({ x: 900, y: 300 });
     expect(centred({ x: 0, y: 0, scale: 2 }, { x: 0, y: 0 }, BOX).scale).toBe(2);
+  });
+
+  it('keeps a room’s number clear of a pin beside it, however small the map', () => {
+    const [number, pin] = [{ x: 100, y: 60 }, { x: 100, y: 100 }];
+    expect(clearOf(number, null, 64)).toEqual(number);
+    expect(clearOf(number, pin, markSize(1))).toEqual(number);
+    const pushed = clearOf(number, pin, markSize(0.3));
+    expect(pushed.x).toBe(100);
+    expect(pushed.y).toBeLessThan(60);
+    // In a room that's all pins, it's on one of them, and goes below.
+    expect(clearOf(pin, pin, 40)).toEqual({ x: 100, y: 170 });
   });
 });

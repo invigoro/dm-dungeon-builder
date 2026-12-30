@@ -1,5 +1,5 @@
 /** Where rooms are, for showing them. */
-import type { Level } from './dungeon';
+import { cellsOf, type Level } from './dungeon';
 import { gridOf } from './topology/grid';
 
 export interface RoomPlace {
@@ -7,6 +7,18 @@ export interface RoomPlace {
   size: number;
   /** The cell nearest its middle, for its number, clear of any pins if it can be. Always one of its own, even in an L-shaped room. */
   middle: number;
+}
+
+/** How many cells across and down a room is, at its widest. */
+export function roomSize(level: Level, id: number): { width: number; height: number } | null {
+  const grid = gridOf(level);
+  const places = cellsOf(level, id).map((cell) => grid.place(cell));
+  if (places.length === 0) return null;
+  const across = (axis: 0 | 1) => {
+    const along = places.map((place) => place[axis]);
+    return Math.max(...along) - Math.min(...along) + 1;
+  };
+  return { width: across(0), height: across(1) };
 }
 
 /** Every room that's on the map, by its id. */

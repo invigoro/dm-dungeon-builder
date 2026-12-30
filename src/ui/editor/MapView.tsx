@@ -1,11 +1,13 @@
-import { useEffect, useMemo, useRef, type PointerEvent } from 'react';
-import type { Level } from '../../engine/dungeon';
+import { useCallback, useEffect, useMemo, useRef, type PointerEvent } from 'react';
+import { isDoor, type Level } from '../../engine/dungeon';
 import type { Solid } from '../../engine/generate/settings';
+import { pinOf } from '../../engine/pins';
 import { roomPlaces } from '../../engine/rooms';
 import { gridOf } from '../../engine/topology/grid';
 import { CELL, type Point } from '../../engine/topology/topology';
-import { cellsPath, edgePaths, groundPaths, openPath } from './drawing';
-import { held, pan, toMap, zoom, type Box, type View } from './view';
+import { cellsPath, edgePaths, groundPaths, openPath, sidesPath } from './drawing';
+import { Pins } from './Pins';
+import { clearOf, held, markSize, pan, toMap, zoom, type Box, type View } from './view';
 
 interface MapViewProps {
   /** The level as it's to be drawn, any stroke in progress and all. */
@@ -20,10 +22,17 @@ interface MapViewProps {
   showLocks: boolean;
   /** The room picked out, or 0. */
   selected: number;
+  /** The pin picked out, or 0, whose doors are picked out too. */
+  selectedPin: number;
+  /** The pins being looked for, or null when none are in particular. */
+  found: ReadonlySet<number> | null;
   /** Something to draw over the map: where the pointer would act. */
   preview: string;
   /** Whether dragging moves the map, rather than drawing on it. */
   panning: boolean;
+  /** A press while dragging moves the map. True if it's on a pin that can be carried, which the stroke that's begun then does. */
+  onGrab(at: Point, touch: boolean): boolean;
+  onOpenPin(id: number): void;
   /** A stroke: started, carried on, ended, or given up because a second finger came down. */
   onStart(at: Point): void;
   onMove(at: Point): void;
@@ -41,20 +50,34 @@ const STILL = 5;
 const FINEST = 7;
 
 /** The map: drawn, dragged, zoomed and drawn on. */
-export function MapView({ level, view, onView, onBox, solid, showLocks, selected, preview, panning, onStart, onMove, onEnd, onCancel, onTap, onHover }: MapViewProps) {
+export function MapView({ level, view, onView, onBox, solid, showLocks, selected, selectedPin, found, preview, panning, onGrab, onOpenPin, onStart, onMove, onEnd, onCancel, onTap, onHover }: MapViewProps) {
   const svg = useRef<SVGSVGElement>(null);
   const pointers = useRef(new Map<number, Point>());
-  const doing = useRef<'nothing' | 'panning' | 'drawing' | 'pinching'>('nothing');
+  const doing = useRef<'nothing' | 'panning' | 'drawing' | 'carrying' | 'pinching'>('nothing');
   const moved = useRef(0);
-  const { kind, width, height, ground, edges, roomAt, rooms, locked, wayIn } = level;
+  const { kind, width, height, ground, edges, roomAt, rooms, pins, locked, wayIn } = level;
   const { extent, topology } = gridOf(level);
 
   // Drawn again only when what they're made from changes, so that panning and zooming cost nothing.
   const open = useMemo(() => openPath(level), [kind, width, height, ground]);
   const grounds = useMemo(() => groundPaths(level), [kind, width, height, ground]);
   const onEdges = useMemo(() => edgePaths(level), [kind, width, height, edges]);
-  const places = useMemo(() => roomPlaces(level), [kind, width, height, roomAt]);
+  const pinned = pins.map((pin) => pin.cell).join();
+  /** Where each room's number goes, and the nearest thing it might be in the way of. */
+  const places = useMemo(() => {
+    const { centre } = gridOf(level);
+    const marks = [...pins.map((pin) => pin.cell), ...(wayIn < 0 ? [] : [wayIn])].map(centre);
+    return new Map(
+      [...roomPlaces(level)].map(([room, { middle }]) => {
+        const at = centre(middle);
+        const far = (mark: Point) => Math.hypot(mark.x - at.x, mark.y - at.y);
+        return [room, { at, near: marks.reduce<Point | null>((near, mark) => (near && far(near) <= far(mark) ? near : mark), null) }];
+      }),
+    );
+  }, [kind, width, height, roomAt, wayIn, pinned]);
   const picked = useMemo(() => (selected === 0 ? '' : cellsPath(level, [...roomAt.keys()].filter((cell) => roomAt[cell] === selected))), [kind, width, height, roomAt, selected]);
+
+  const opened = useMemo(() => sidesPath(level, pinOf(level, selectedPin)?.opens.filter((edge) => isDoor(edges[edge])) ?? []), [kind, width, height, edges, pins, selectedPin]);
 
   const locks = useMemo(() => (showLocks ? cellsPath(level, [...locked.keys()].filter((cell) => locked[cell])) : ''), [kind, width, height, locked, showLocks]);
 
@@ -136,13 +159,15 @@ export function MapView({ level, view, onView, onBox, solid, showLocks, selected
     pointers.current.set(event.pointerId, at);
     svg.current!.setPointerCapture?.(event.pointerId);
     if (pointers.current.size > 1) {
-      if (doing.current === 'drawing') onCancel();
+      if (doing.current === 'drawing' || doing.current === 'carrying') onCancel();
       doing.current = 'pinching';
       return;
     }
     moved.current = 0;
     // The middle button always moves the map.
-    if (panning || event.button === 1) {
+    if (panning && event.button === 0 && onGrab(toMap(view, at), event.pointerType === 'touch')) {
+      doing.current = 'carrying';
+    } else if (panning || event.button === 1) {
       event.preventDefault();
       doing.current = 'panning';
       if (event.button === 1) moved.current = Infinity;
@@ -159,9 +184,11 @@ export function MapView({ level, view, onView, onBox, solid, showLocks, selected
       onHover(toMap(view, at));
       return;
     }
+    moved.current += Math.hypot(at.x - from.x, at.y - from.y);
     if (doing.current === 'drawing') onMove(toMap(view, at));
+    // A hand that shakes as it clicks doesn't carry a pin off.
+    if (doing.current === 'carrying' && moved.current >= STILL) onMove(toMap(view, at));
     if (doing.current === 'panning') {
-      moved.current += Math.hypot(at.x - from.x, at.y - from.y);
       move((view) => pan(view, at.x - from.x, at.y - from.y));
     }
     if (doing.current === 'pinching' && pointers.current.size === 2) {
@@ -179,6 +206,10 @@ export function MapView({ level, view, onView, onBox, solid, showLocks, selected
     if (doing.current === 'drawing') {
       if (given) onCancel();
       else onEnd();
+    } else if (doing.current === 'carrying') {
+      if (given || moved.current < STILL) onCancel();
+      else onEnd();
+      if (!given && moved.current < STILL) onTap(toMap(view, placeOf(event)));
     } else if (doing.current === 'panning' && !given && moved.current < STILL) onTap(toMap(view, placeOf(event)));
     // After a pinch, the finger still down does nothing until it's lifted too.
     doing.current = pointers.current.size > 0 ? 'pinching' : 'nothing';
@@ -186,8 +217,11 @@ export function MapView({ level, view, onView, onBox, solid, showLocks, selected
 
   const { tile } = topology;
   const entrance = wayIn < 0 ? null : gridOf(level).centre(wayIn);
-  // Numbers keep a readable size on the screen as the map gets smaller, up to the size of a cell or two.
-  const number = Math.min(Math.max(15, 12 / view.scale), CELL * 1.6);
+  const number = markSize(view.scale);
+  const pinOnWayIn = pins.some((pin) => pin.cell === wayIn);
+  const openPin = useRef(onOpenPin);
+  openPin.current = onOpenPin;
+  const onOpen = useCallback((id: number) => openPin.current(id), []);
   return (
     <svg
       ref={svg}
@@ -213,7 +247,7 @@ export function MapView({ level, view, onView, onBox, solid, showLocks, selected
         <path style={{ fill: 'url(#locked)' }} d={locks} />
         {walls}
         {entrance && (
-          <g className="way-in" transform={`translate(${entrance.x} ${entrance.y}) scale(${number / 15})`}>
+          <g className="way-in" transform={`translate(${entrance.x} ${entrance.y}) scale(${number / 15})${pinOnWayIn ? ' translate(-15 -15) scale(0.6)' : ''}`}>
             <title>The way in</title>
             <circle r={13} />
             <path d="M0 9L-8 0H-3V-8H3V0H8Z" />
@@ -223,7 +257,7 @@ export function MapView({ level, view, onView, onBox, solid, showLocks, selected
           {rooms.map((room, i) => {
             const place = places.get(room.id);
             if (!place) return null;
-            const { x, y } = gridOf(level).centre(place.middle);
+            const { x, y } = clearOf(place.at, place.near, number);
             return (
               <g key={room.id} className={room.id === selected ? 'chosen' : undefined} transform={`translate(${x} ${y})`}>
                 <circle r={number * 0.82} />
@@ -232,6 +266,8 @@ export function MapView({ level, view, onView, onBox, solid, showLocks, selected
             );
           })}
         </g>
+        <path className="opened" d={opened} />
+        <Pins pins={pins} kind={kind} width={width} height={height} size={number} chosen={selectedPin} found={found} onOpen={onOpen} />
         <path className="preview" d={preview} />
       </g>
     </svg>

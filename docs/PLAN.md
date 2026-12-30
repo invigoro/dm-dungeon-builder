@@ -14,9 +14,9 @@ changes two things:
 
 The site must be static, hosted on GitHub Pages, and everything runs in the browser.
 
-**Current phase:** Phases 0 to 2 are done: a level can be generated or drawn by hand, changed,
-rerolled in part, and kept. Phase 3 is next, when Tim says to start it. The repository stays private
-until the site is mostly ready to publish.
+**Current phase:** Phases 0 to 3 are done: a level can be generated or drawn by hand, keyed in full
+with pins, looked over for mistakes, and kept. Phase 4 is next, when Tim says to start it. The
+repository stays private until the site is mostly ready to publish.
 
 ## What was asked for, and where it is
 
@@ -120,8 +120,10 @@ be dangerous.
 
 - 🎲 rerolls the whole level, one step (its doors and ground, or its names, and later its loot), one
   room, or a dragged area.
-- A room can be **locked**, and so can any area, and in Phase 3 a pin. Rerolling works round them, and
-  joins them to what it makes. Locks show as faint stripes on the map.
+- A room can be **locked**, and so can any area. Rerolling works round them, and joins them to what it
+  makes. Locks show as faint stripes on the map.
+- **A pin** locks its cell, and the room it's in. If they're unlocked again, a reroll that replaces
+  them takes the pin too, and says so. Pins get locks of their own in Phase 5, when they can be rerolled.
 - Anything changed by hand is locked at once, rock that's been filled back in included. Rerolling
   says what it will keep. It cuts a passage through locked rock only if a room can't be reached any
   other way.
@@ -133,14 +135,16 @@ be dangerous.
 
 - **The map** fills the page. Drag with the select tool to pan, or hold Space or the middle button
   with any tool. Wheel or pinch to zoom, and **Fit** shows the whole level.
-- **Tools:** select, block, paint, erase, doors (and walls), rooms, the way in, and reroll (which also
-  locks and unlocks), then pins and stairs in their phases. Each has a key.
+- **Tools:** select, block, paint, erase, doors (and walls), rooms, pins, the way in, and reroll (which
+  also locks and unlocks). Each has a key.
 - **A block** is a rectangle from corner to corner in squares, and a hexagon grown from its middle in
   hexes. It can have walls round it and become a room, both at once.
 - **A side panel** shows whatever is selected: a room, a pin, or the level when nothing is. On a phone it's a
   sheet at the bottom.
 - **The room list** is the dungeon as a published adventure keys it: 1. Guardroom, 2. Collapsed
-  shrine. Choosing one goes there.
+  shrine, each with its pins. Choosing one goes there. It can be searched, by any words or a room's
+  number, or cut down to some kinds of pin. The other pins turn faint on the map.
+- **The check** is above it, and looks the level over again after every change.
 - **Undo and redo** cover everything, generating included.
 
 The map is SVG, as Daedalus's boards are, so icons stay sharp and pins are real buttons. A level of
@@ -150,25 +154,32 @@ fast enough that the ground needn't move to a canvas.
 
 ## Pins
 
-A pin is an icon in a cell with something to say. There's one to a cell.
+A pin is an icon in a cell with something to say. There's one to a cell. It can be anywhere, even in
+solid rock, so that filling in the floor under one never loses what was written.
 
 - **Kinds:** encounter, trap, challenge, puzzle, inscription, loot, character, feature, way between
-  levels, and note. Each has its own colour and starting icon. Any icon can be swapped for one of
-  the 6,000 in Daedalus's picker.
-- **Every pin has** a title, text to read aloud, and notes for the game master.
+  levels (called Stairs on the page), and note. Each has its own colour and starting icon. Any icon
+  can be swapped for one of the 6,000 in Daedalus's picker. A pin changed to another kind keeps what
+  it said, in case it's changed back.
+- **Every pin has** a title, text to read aloud, and notes for the game master. One with no title goes
+  by what's in it: "3 wolves".
+- **Any pin can open doors,** with a key, a lever or an answer. The check then makes sure it can be got
+  to before the doors it opens.
 - **Some kinds have more:**
   - **Encounter:** creatures and how many, what they're doing, and how hard it is.
   - **Trap:** how it's noticed, how it's disarmed, what sets it off, and what it does.
-  - **Challenge:** what stands in the way, and ways past it with their DCs.
+  - **Challenge:** what stands in the way, and ways past it with their DCs. For now a DC is any few
+    words, so it suits any game.
   - **Loot:** a list of items, and what guards or hides it.
+  - **Way between levels:** where it leads. That's in words until Phase 4 joins it to another level.
   - **Puzzle and inscription:** see below.
 - **Clicking a pin** opens it in the side panel. Pins can be dragged, copied, searched and filtered
-  by kind.
+  by kind. A finger moves the map instead, unless the pin's already open.
 
 ## Sister sites
 
 The sites share nothing in the browser, as each has a domain of its own, so links carry everything.
-Both formats below were tested against each site's own code on 2026-12-29.
+Both formats below were tested on the live sites on 2026-12-29, there and back.
 
 ### Daedalus
 
@@ -176,9 +187,9 @@ Both formats below were tested against each site's own code on 2026-12-29.
   floor, pedestals, cipher, braziers) and opens the maker with the pin's title and introduction
   already in. All seven kinds accept a link holding only those. A trapped floor (3 to 20 squares a
   side) or a maze (4 to 30) can also open at the room's own size.
-- **Bring it back:** the game master pastes the puzzle's links into the pin. The maker link opens it
-  to change, and the player link is there to copy at the table. The pin reads the title and kind
-  from the link.
+- **Bring it back:** the game master pastes the puzzle's links into the pin, which tells one from the
+  other. The maker link opens it to change, and the player link is there to copy at the table. The pin
+  reads the title and kind from the link. Links copied for Discord, and shortened ones, work too.
 - The maker link holds the answer. That's fine here, and it's left out of anything made for
   players.
 
@@ -186,7 +197,9 @@ Both formats below were tested against each site's own code on 2026-12-29.
 
 - An inscription pin holds the words, a material and a lettering. **Open in Stele** opens it already
   carved. All 13 of Stele's materials accept this.
-- The preset picks the first material: marble in a temple, wood at the docks, bark in a forest.
+- **Bring it back:** pasting its link from Stele keeps it as it was left there, damage and all. The pin
+  takes its words from the link, and says if the two come to differ.
+- The preset picks the first material: marble in a labyrinth, bark in a forest, wood at the docks.
 
 ### Jabberwock and Sator
 
@@ -324,8 +337,9 @@ the work. The rest wait in the backlog for Tim to choose.
    number of pixels to a square, so it lines up in Roll20 or Foundry.
 4. **How hard is it?** (Phase 5): give the party's size and level, and each encounter says low,
    moderate or high. [Rules](#rules) says how it's worked out.
-5. **Dungeon check** (Phase 3): warns of rooms that can't be reached, stairs that lead nowhere, a
-   puzzle with no link, and a key locked behind its own door.
+5. **Dungeon check** (Phase 3, done): warns of rooms and pins that can't be reached, stairs that lead
+   nowhere, a puzzle with no link, pins left blank or in solid rock, and a key locked behind its own
+   door, or behind a door whose own key can't be got to.
 
 **In the backlog:**
 
@@ -373,7 +387,8 @@ src/
   main.tsx · style.css        • opens the page
   kit/                        shared, with nothing about dungeons in it
     packing.ts · rng.ts       • links packed and unpacked; seeded random numbers
-    icons.ts · storage.ts     • pictures; small things kept in the browser
+    icons.ts · iconNames.ts   • pictures, and what they're called
+    storage.ts                • small things kept in the browser
     site.ts · route.ts        • the site's name; what an address opens
     library.ts · files.ts     • saved dungeons, in IndexedDB; files to download
   engine/                     plain TypeScript: no React, no DOM
@@ -383,18 +398,19 @@ src/
     stroke.ts                 • what each tool does as it's dragged
     rooms.ts · outline.ts     • where each room is; the line round some cells
     paths.ts                  • what can be reached
-    check.ts                  the dungeon check
+    pins.ts                   • what a pin is, and what each kind has
+    find.ts · check.ts        • searching rooms and pins; the dungeon check
     generate/                 • a file for each step, and each layout; what must hold of a level
     stock/ · loot/            filling rooms; loot tables and dice
   presets/                    • a file for each preset, and the list of them
   rules/                      a folder for each set of rules, loaded only when needed; your own lists
-  sisters/                    links to Daedalus and Stele
+  sisters/                    • links to Daedalus and Stele, made and read
   ui/
     App.tsx                   • the page the address holds
     Home.tsx · Site.tsx       • the home page and its frame
     NewDungeon.tsx · YourDungeons.tsx · OpenDungeon.tsx   • starting, listing and opening dungeons
     IconPicker.tsx · IconCredit.tsx   • choosing a picture; naming its maker
-    editor/                   • the map, its tools, generating, the side panel, and saving
+    editor/                   • the map and its pins, the tools, generating, the side panel, and saving
 ```
 
 ## Milestones
@@ -432,12 +448,20 @@ Daedalus's, with their tests. The site has a placeholder home page. It isn't liv
   kept too. The steps that reroll alone are the doors and ground, and the names. Castles in hexes
   weren't left out after all, as rooms grown side by side suit them.
 
-**Phase 3: Fill it.**
+**Phase 3: Fill it.** *(done; see below for what changed)*
 - Pins of every kind, the room list, search and filters.
 - Daedalus and Stele, out and back.
 - The dungeon check.
 - *Done when* a real session's level can be keyed in full, with a Daedalus puzzle and a Stele
   inscription opened from it.
+- *Checked in Chrome:* a generated dungeon had something written in every room and a pin in each. Its
+  puzzle was made on Daedalus's live site and its inscription changed on Stele's, and both came back.
+  The check then found nothing wrong. A 100 by 100 castle in hexes with 300 pins still pans, zooms and
+  carries a pin at 60 frames a second. Touch was tested by emulation. The dungeon was made up for the
+  test, so a level from one of Tim's own sessions is still to come.
+- *Changed from the plan:* any pin can open doors, as the check couldn't tell which key was for which
+  door otherwise. Inscriptions come back from Stele as puzzles do from Daedalus. Pins don't have locks
+  of their own yet.
 
 **Phase 4: Go down.**
 - Several levels, ways between them, and the faint level above or below.
@@ -504,8 +528,8 @@ Made while planning, or by Tim where it says so.
 
 ## Open questions
 
-1. **Which extras?** Five are planned in. Any could be dropped, or swapped for one in the backlog. The
-   first of them, the dungeon check, is in Phase 3.
+1. **Which extras?** Five are planned in, and one of them, the dungeon check, is done. Any of the rest
+   could be dropped, or swapped for one in the backlog.
 2. **The name,** when it's time to publish. Suggested so far: **Knossos**, the palace where Daedalus
    built the Labyrinth; **Avernus**, the way down to the underworld, though D&D uses it too;
    **Oubliette**, a forgotten dungeon cell; **Hypogeum**, an underground chamber.

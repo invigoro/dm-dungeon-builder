@@ -194,7 +194,7 @@ describe('generating', () => {
     const dungeon = newDungeon({ title: 'The old keep', width: 30 });
     return { ...dungeon, levels: [generate(dungeon.levels[0], { preset, seed: 4 })] };
   };
-  const roomNames = () => within(screen.getByRole('list')).getAllByRole('button').map((button) => button.textContent);
+  const roomNames = () => within(screen.getByRole('list', { name: 'Rooms' })).getAllByRole('button').map((button) => button.textContent);
 
   it('fills in round what’s been drawn, says what it keeps, and is undone at once', async () => {
     const { drag, at, saved } = await open();
@@ -241,7 +241,7 @@ describe('generating', () => {
     click('Names');
     expect(roomNames()).toHaveLength(before.length);
     expect(roomNames()).not.toEqual(before);
-    fireEvent.click(within(screen.getByRole('list')).getAllByRole('button')[2]);
+    fireEvent.click(within(screen.getByRole('list', { name: 'Rooms' })).getAllByRole('button')[2]);
     click(/Reroll this room/);
     expect(screen.getByRole('region', { name: 'Room 3' })).toBeInTheDocument();
   });
@@ -249,7 +249,7 @@ describe('generating', () => {
   it('won’t reroll what’s locked', async () => {
     const dungeon = generated();
     const { grid, drag } = await open('square', dungeon);
-    fireEvent.click(within(screen.getByRole('list')).getAllByRole('button')[0]);
+    fireEvent.click(within(screen.getByRole('list', { name: 'Rooms' })).getAllByRole('button')[0]);
     fireEvent.click(screen.getByLabelText('Locked'));
     expect(screen.getByRole('button', { name: /Reroll this room/ })).toBeDisabled();
     const level = dungeon.levels[0];

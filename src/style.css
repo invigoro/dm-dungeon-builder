@@ -236,6 +236,11 @@ button.small {
   font-size: 0.9rem;
 }
 
+.link-button.inline {
+  padding: 0;
+  font-size: inherit;
+}
+
 .link-button {
   padding: 0.2rem 0.3rem;
   color: var(--accent);
@@ -244,8 +249,9 @@ button.small {
   text-decoration: underline;
 }
 
-/* A label that opens a file, dressed as a button. */
-label.button {
+/* A label that opens a file, or a link, dressed as a button. */
+label.button,
+a.button {
   position: relative;
   padding: 0.45rem 0.95rem;
   background: var(--page);
@@ -254,8 +260,25 @@ label.button {
   cursor: pointer;
 }
 
-label.button:hover {
+a.button {
+  display: inline-block;
+  color: var(--ink);
+  text-decoration: none;
+}
+
+label.button:hover,
+a.button:hover {
   background: var(--hover);
+}
+
+a.button.primary {
+  color: var(--accent-ink);
+  background: var(--accent);
+  border-color: var(--accent);
+}
+
+a.button.primary:hover {
+  filter: brightness(1.1);
 }
 
 label.button:focus-within {
@@ -607,6 +630,163 @@ details[open] > summary {
   background: var(--hover);
 }
 
+.room-list ul {
+  margin: 0 0 0.4rem;
+  padding: 0 0 0 1rem;
+  list-style: none;
+}
+
+.room-list .pin-item {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.2rem 0.5rem;
+  font-size: 0.92rem;
+}
+
+/* A pin's picture in its kind's colour, as on the map. */
+
+.badge,
+.pin {
+  --kind: #56636b;
+}
+
+.encounter {
+  --kind: #a3261b;
+}
+
+.trap {
+  --kind: #ad4e12;
+}
+
+.challenge {
+  --kind: #6a6a12;
+}
+
+.puzzle {
+  --kind: #6a3fa0;
+}
+
+.inscription {
+  --kind: #56636b;
+}
+
+.loot {
+  --kind: #8b6700;
+}
+
+.character {
+  --kind: #1f6b43;
+}
+
+.feature {
+  --kind: #0f6d80;
+}
+
+.way {
+  --kind: #2f4a9e;
+}
+
+.note {
+  --kind: #93376b;
+}
+
+.badge {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 1.5rem;
+  height: 1.5rem;
+  color: #fff;
+  background: var(--kind);
+  border-radius: 0.3rem;
+}
+
+.badge .icon-thumb {
+  width: 1.2rem;
+  height: 1.2rem;
+}
+
+.badge-button {
+  padding: 0.25rem;
+}
+
+.badge-button .badge {
+  width: 2rem;
+  height: 2rem;
+}
+
+.badge-button .icon-thumb {
+  width: 1.6rem;
+  height: 1.6rem;
+}
+
+/* Kinds of pin to choose among: each a button with its picture. */
+.kinds {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+
+.tool-options .kinds {
+  flex-wrap: nowrap;
+}
+
+.kinds button,
+.kind {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.15rem 0.5rem 0.15rem 0.2rem;
+}
+
+.kinds button[aria-pressed='true'],
+.kind {
+  background: var(--hover);
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent);
+}
+
+/* A list written a line at a time. */
+.list-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+}
+
+.list-row {
+  display: flex;
+  gap: 0.3rem;
+}
+
+.list-row input {
+  flex: 1;
+  min-width: 0;
+}
+
+.list-row input.short {
+  flex: 0 0 5rem;
+}
+
+.list-row .link-button {
+  padding: 0 0.4rem;
+  font-size: 1.1rem;
+  text-decoration: none;
+}
+
+.list-row .link-button:disabled {
+  visibility: hidden;
+}
+
+.pair .field {
+  flex: 1;
+  min-width: 0;
+}
+
+.pair select {
+  width: 100%;
+}
+
 .sheet-button {
   display: none;
 }
@@ -632,7 +812,8 @@ details[open] > summary {
   cursor: grabbing;
 }
 
-.map path {
+/* A pin's picture is drawn as its maker drew it. */
+.map path:where(:not(.pin *)) {
   fill: none;
   fill-rule: evenodd;
 }
@@ -758,6 +939,43 @@ details[open] > summary {
   fill-opacity: 0.18;
 }
 
+.map .opened {
+  stroke: var(--accent);
+  stroke-opacity: 0.75;
+  stroke-width: 12;
+  stroke-linecap: round;
+}
+
+.map .pin {
+  color: #fff;
+  cursor: pointer;
+}
+
+.map .pin rect {
+  fill: var(--kind);
+  stroke: var(--page);
+  stroke-width: 1.5px;
+  vector-effect: non-scaling-stroke;
+}
+
+.map .pin.chosen rect {
+  stroke: var(--accent);
+  stroke-width: 4px;
+}
+
+.map .pin.faint {
+  opacity: 0.3;
+}
+
+.map .pin:focus {
+  outline: none;
+}
+
+.map .pin:focus-visible rect {
+  stroke: var(--ink);
+  stroke-width: 4px;
+}
+
 .map .preview {
   stroke: var(--accent);
   stroke-width: 3px;
@@ -859,6 +1077,7 @@ details[open] > summary {
   }
 
   .tools {
+    gap: 0.15rem;
     width: 100%;
   }
 
@@ -871,8 +1090,10 @@ details[open] > summary {
     flex: 1;
     flex-direction: column;
     gap: 0;
+    min-width: 0;
     padding: 0.3rem 0;
-    font-size: 0.75rem;
+    font-size: 0.7rem;
+    white-space: nowrap;
   }
 
   .workspace {

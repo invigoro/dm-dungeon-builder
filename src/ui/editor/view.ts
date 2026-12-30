@@ -1,5 +1,5 @@
 /** Which part of the map shows, and how large: panning and zooming. */
-import type { Point } from '../../engine/topology/topology';
+import { CELL, type Point } from '../../engine/topology/topology';
 
 export interface View {
   /** The point of the map at the window's top left, in map units. */
@@ -21,6 +21,23 @@ export const FARTHEST = 0.04;
 const KEPT = 60;
 
 const within = (value: number, low: number, high: number) => Math.min(Math.max(value, low), high);
+
+/**
+ * How large the numbers and pins on the map are, in map units: a readable size on the screen as the
+ * map gets smaller, up to a cell or two.
+ */
+export const markSize = (scale: number) => Math.min(Math.max(15, 12 / scale), CELL * 1.6);
+/** How far a pin reaches from its middle, each way, at a size. */
+export const badgeReach = (size: number) => size * 0.92;
+
+/** Where a mark goes so that it's clear of another beside it: pushed straight away from it, if they'd overlap at this size. */
+export function clearOf(at: Point, other: Point | null, size: number): Point {
+  if (!other) return at;
+  const [dx, dy] = [at.x - other.x, at.y - other.y];
+  const [apart, clear] = [Math.hypot(dx, dy), size * 1.75];
+  if (apart >= clear) return at;
+  return apart === 0 ? { x: at.x, y: at.y + clear } : { x: other.x + (dx / apart) * clear, y: other.y + (dy / apart) * clear };
+}
 
 /** The point of the map under a point of the window. */
 export const toMap = (view: View, { x, y }: Point): Point => ({ x: view.x + x / view.scale, y: view.y + y / view.scale });

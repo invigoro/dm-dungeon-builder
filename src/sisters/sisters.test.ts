@@ -5,12 +5,14 @@ import { DAEDALUS, fitsRoom, newPuzzleLink, PUZZLES, readPuzzleLink } from './da
 import { cutTo, linkIn } from './links';
 import { LETTERINGS, MATERIALS, readSteleLink, STELE, steleLink } from './stele';
 
-/** A word guess made in Daedalus on 2026-12-29: its maker's address, and the player link it gave. */
+/** Made on the sites themselves on 2026-12-29: a word guess's maker's address, the player link it gave, and an inscription. */
 const REAL = {
   maker:
     'https://daedalus.invigoro.me/#m=PVBLasMwEL2KeOtpsCltQCfoonQVQreTaLCEbcloxjYhGHqNXq8nKS6hy_fl8e5Y4FtCn3KAx1pqeOpmUQUhsDH8_eHYJd2hJRsEHqcoLkroxHVsAkLKVgs83oUXUbfGpJNUx-puZXYTqx5A0Pl63fv3Arafr291yQ7YCJx1lQqPWGq-CI8gDGImdXdzvoFwqcK9wludhWA1icK_Ekaufcod_H-CEFM2hW8IZTZ4fBSLKXcu8jRJVnKcg8sPcixV3JqG4W-jSIBvN0LaX3mu7WeznOLx7UXOx6nB9gs',
   player:
     'https://daedalus.invigoro.me/#p=PZJbb6pAFIX_ClnPY-OlCvLm9VRUKl441caQEUYYGS4yIGLjf2_oac7jvuTLWnvtL9ygtwhCHnvQUSaZ1_ALJiUIPJpT6F-_G_VI1mXOc8GgYxswJWCezxSf5gwEPM6zBDoWjN6YVMqAy5RlCpVKlRRKSqV8AYEsXLfm68CTQAY0ZdA_tSNBnnEmofcIJBU5dNxH7vw02p-HPTbsPPYBCGgsS5ZBx7K_WEdaOBr8eazYe3OWhsbh3QdBRLPwR2cqqFvzPtHzdnnPPLvNV28avo0LEEzndv8chB-H4s6ucy0EwUyYebu_sLPGLgh2PQ6Cuba5asulfX1o7XHnfALBaXJX2dqOeyMj2-bxHQQXdRb1lhUf7CfbabcT1SYPq2yUvo4nanaTTbcFgupgcLH4sM0udVcqP-BI4CZFnP9InC3skoaV1RXWePrerxlm6fhvs1bbqbbL_ma_A8F2ERlG1olWTkEXYfMMgr-7aMfYhnbCNh9UJwsEjnDS_ckRg2axa68uKxAEw9OEqi3Vv-ydyaq4gkDc-VV2My1kqeFZRm3k_mYPw_naNbn9qHgS4fgkCPg_iUcCyahgXn1bfoOOlsidyVUt71q6_LjcrP8vg0ha602pXq1GJ6nMkWDphjX3r_2mTOxhg8_MaG45ZZ1_UtRBm0ke8NhXApqmLJZEobGnxL_NKMmYUnIhXvB8fgM',
+  carved:
+    'https://stele.invigoro.me/#s=RVBNb-MgEP0r1jujyjau03Lf4552b1UPE5jYU2OIgCTdjfLfK5xGPaHH-9RccYbpFFZ2clphMCUKUhgKZ0pCoWx__A9VU-boYGApndlBIc90ZBgktoXC5Ktt76NdMszbFVLFK0mAQoqefxB5mUJN4lA4QWGRUMWFPwvU_TH4O3OT5MypKbRwbi4zlUZKI7mJF3aqoeCaNaZae4jbVCvhP_uKfbzAHMhnvr3fE385KexgSjqxQtx_sC1_LNVdnUJJFPKREteczafgaKWJYdon_QC_5RPmCjvLMVfiWWGfmJYHsInsHQwKXuzM4RvkQhI2Rt8UDuS24L4SKS5cT_ZeLdNcYMLJe4XM7HKtW6lwEvIw_dB27a4fx1Fhpno03Q9a74bdMP4M1l2rX17aZz0-mrQeuv613bX97fYF',
 };
 
 const packedIn = (link: string) => unpack(link.slice(link.indexOf('=') + 1));
@@ -104,6 +106,10 @@ describe('Stele', () => {
     const two = `${STELE}#s=${await pack({ v: 1, medium: 'paper', blocks: [{ kind: 'picture' }, { kind: 'text', text: 'Dear all' }, null, { kind: 'text', role: 'signature', text: 'Wren', font: 'pinyon-script' }] })}`;
     expect(await readSteleLink(two)).toMatchObject({ words: 'Dear all\n\nWren', lettering: '' });
     for (const text of ['', STELE, `${STELE}#s=x`, `${STELE}#s=${await pack({ medium: 'cheese' })}`, await newPuzzleLink('maze', { title: '', intro: '' })]) expect(await readSteleLink(text)).toBeNull();
+  });
+
+  it('is read from a link the site itself has made', async () => {
+    expect(await readSteleLink(REAL.carved)).toEqual({ link: REAL.carved, words: 'The river takes what it is owed, and more', material: 'granite', lettering: 'cinzel' });
   });
 
   it('has the material each kind of place uses', () => {

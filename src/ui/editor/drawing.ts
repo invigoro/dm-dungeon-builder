@@ -129,3 +129,15 @@ export function cellsPath(level: Level, cells: Iterable<number>): string {
   const picked = new Set(cells);
   return picked.size === 0 ? '' : outline(gridOf(level), (cell) => picked.has(cell));
 }
+
+/** A line along each of some edges. */
+export function sidesPath(level: Level, edges: readonly number[]): string {
+  const grid = gridOf(level);
+  return edges
+    .map((edge) => {
+      const { cell, side } = grid.edgeAt(edge);
+      const [from, to] = grid.side(cell, side);
+      return `M${from.x} ${from.y}L${to.x} ${to.y}`;
+    })
+    .join('');
+}

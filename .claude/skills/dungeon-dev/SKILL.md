@@ -66,6 +66,10 @@ docs/PLAN.md has the full layout, and marks what exists. The rules behind it:
 - **Rules are data too.** The engine never assumes D&D: creatures, items, difficulty and the words
   for them come from the dungeon's rules (2014, 2024 or another game). A pin keeps its own copy of
   what's put in it, so changing the rules never changes what's already placed.
+- **Pins** (`engine/pins.ts`): what each kind has is in `BLANK`, and lists' lines in `ROWS`. The reader,
+  search and copying all work from those, so a new field needs only a place there, a limit in `LIMITS`
+  if it's long, and a box in `PinPanel.tsx`. A field that holds a link goes in `LINKS`, or an unsafe one
+  could be followed.
 - **Every change to a dungeon** goes through the engine's edits, so that undo covers it. What a tool
   does as it's dragged is a stroke (`engine/stroke.ts`), and a whole stroke is one step to undo.
 - **The map is a handful of SVG paths,** made again only when what they show changes. Never draw a cell
@@ -80,6 +84,9 @@ lengths, and return null for anything malformed. A dungeon saved by an older ver
 open.
 
 ## Links to the sister sites
+
+These are made and read in `src/sisters/`, one file to a site, and tested with links the sites have
+really made. After changing either, open one on the live site too.
 
 - Daedalus: `#<kind>` opens a new puzzle, and `#m=` one in progress, answer and all, packed as
   `{ v: 1, kind, data }`. A design of `{ v: 1, words }` is enough, and the rest gets defaults.

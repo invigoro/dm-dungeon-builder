@@ -4,8 +4,8 @@ Dungeons for tabletop games. A game master generates a dungeon or draws one, in 
 changes whatever they like, and writes what's in each room. It's for the game master's eyes only: the
 players never need to see it.
 
-**It's early days.** Dungeons can be generated, drawn and kept, but not yet filled with encounters and
-loot. [docs/PLAN.md](docs/PLAN.md) says what's coming, and in what order.
+**It's early days.** A dungeon has one level, and its encounters and loot are for you to write, as it
+can't yet make them up. [docs/PLAN.md](docs/PLAN.md) says what's coming, and in what order.
 
 ## Using it
 
@@ -21,6 +21,14 @@ loot. [docs/PLAN.md](docs/PLAN.md) says what's coming, and in what order.
   rubble and other ground. Doors puts doors, walls, windows and the like between open cells. Rooms
   makes an area you've painted a room.
 - **Write it up:** each room has a number, a name, text to read aloud, and notes.
+- **Fill it:** Pins puts an encounter, trap, challenge, puzzle, inscription, loot, character, feature,
+  stairs or note on the map, each with its own things to fill in. Drag them, copy them, and give them
+  any of 6,000 pictures. A pin can also open doors, with a key, a lever or an answer.
+- **Make its puzzles and inscriptions** in Daedalus and Stele. They open with what you've written
+  already in, and you paste their links back into the pin.
+- **Find anything** by searching the rooms and pins, or showing only some kinds.
+- **Check it:** the side panel lists what looks like a mistake, such as a room that can't be reached, a
+  key behind its own door, or a puzzle with no link.
 - **Move around:** drag with Select, or hold Space with any tool. Scroll or pinch to zoom, and Fit
   shows the whole level. Every tool shows its key when you point at it.
 - **Undo** takes back anything, with Ctrl+Z.
