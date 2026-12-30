@@ -5,12 +5,15 @@ import { randomInt, shuffled } from '../../kit/rng';
 import { dig, digging, findWay, turning } from './dig';
 import { around, isAtRim, WALL, type Work } from './work';
 
-/** Gives a level a way in, unless it has one that was kept. */
-export function makeWayIn(work: Work, how: 'edge' | 'inside', gate: Edge | undefined, twisty: Float32Array): void {
+/**
+ * Gives a level a way in, unless it has one that was kept: from the edge of the map, somewhere inside, or
+ * wherever's least far, by how far each cell is from where some stairs would best come out.
+ */
+export function makeWayIn(work: Work, how: 'edge' | 'inside' | ((cell: number) => number), gate: Edge | undefined, twisty: Float32Array): void {
   const { ground } = work;
   if (work.wayIn >= 0 && ground[work.wayIn] !== SOLID) return;
   work.wayIn = (how === 'edge' ? fromEdge(work, gate, twisty) : -1) ?? -1;
-  if (work.wayIn < 0) work.wayIn = inside(work);
+  if (work.wayIn < 0) work.wayIn = inside(work, typeof how === 'function' ? how : undefined);
 }
 
 /** Digs in from the edge of the map to the nearest place that isn't a room, or to a room if it must. */
@@ -53,13 +56,19 @@ function fromEdge(work: Work, gate: Edge | undefined, twisty: Float32Array): num
   return null;
 }
 
-/** A cell against a wall, in a room near one side of the level. */
-function inside(work: Work): number {
+/** A cell against a wall, in a room near one side of the level, or as near as there is to somewhere. */
+function inside(work: Work, arrive?: (cell: number) => number): number {
   const { grid, random, cells, ground, roomAt } = work;
   const open = cells.filter((cell) => isWalkable(ground[cell]));
   const choices = [open.filter((cell) => roomAt[cell] !== 0), open].find((each) => each.length > 0);
   // With nothing free, wherever the game master's drawn will have to do.
   if (!choices) return [...ground.keys()].find((cell) => isWalkable(ground[cell])) ?? -1;
+  if (arrive) {
+    const least = choices.reduce((least, cell) => Math.min(least, arrive(cell)), Infinity);
+    const near = choices.filter((cell) => arrive(cell) <= least);
+    const walled = near.filter((cell) => around(grid, cell).some((beside) => ground[beside] === SOLID || roomAt[beside] !== roomAt[cell]));
+    return (walled.length > 0 ? walled : near)[randomInt(random, (walled.length > 0 ? walled : near).length)];
+  }
   const towards = randomInt(random, grid.sides);
   const angle = (towards / grid.sides) * Math.PI * 2;
   const far = (cell: number) => {

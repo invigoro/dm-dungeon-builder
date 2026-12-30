@@ -14,9 +14,9 @@ changes two things:
 
 The site must be static, hosted on GitHub Pages, and everything runs in the browser.
 
-**Current phase:** Phases 0 to 3 are done: a level can be generated or drawn by hand, keyed in full
-with pins, looked over for mistakes, and kept. Phase 4 is next, when Tim says to start it. The
-repository stays private until the site is mostly ready to publish.
+**Current phase:** Phases 0 to 4 are done: a dungeon of several levels can be generated or drawn by
+hand, joined by stairs, keyed in full with pins, looked over for mistakes, and kept. Phase 5 is next,
+when Tim says to start it. The repository stays private until the site is mostly ready to publish.
 
 ## What was asked for, and where it is
 
@@ -64,13 +64,26 @@ because it's the one thing that would be costly to add later.
 
 ### Levels
 
-A dungeon is an ordered list of levels, each with its own size, preset and grid. A castle can stand
-over cellars, which open into a cave.
+A dungeon is a list of up to 30 levels, from the top down, each with its own name, size, preset and
+grid. A castle can stand over cellars, which open into a cave.
 
 - **Ways between levels** are pairs: stairs, a ladder, a shaft, a trapdoor, a portal. Each end is a
-  pin, and following it opens the other level there.
+  pin, and following it opens the other level there. The two ends share an id, and neither says where
+  the other is, so moving, rerolling or removing a level never leaves one pointing at the wrong place.
+- **Adding a level** generates it, or leaves it to be drawn, above or below the one that's open, with a
+  way already joining them. It comes out in the same place on both if there's somewhere to stand on
+  each, and as near as can be if not. The new level is entered there, so its rooms are numbered from
+  it, and it has none of the rooms that only suit a way in from outside.
+- **Stairs put down by hand** can lead to a new pin on any level, to stairs already waiting there, to a
+  new level, or somewhere that's only in words.
+- **Rerolling never loses a way that's joined.** If its room isn't locked, it moves to the nearest
+  place to stand that can be got to.
+- **What can be reached** is worked out through the whole dungeon, from wherever it's entered from
+  outside. So a room cut off on its own level can still be reached by going down one flight and up
+  another, and so can a key that's behind its own door.
 - A level can show the one above or below faintly, to line stairs up.
-- Taking away a level says which ways lead nowhere, and offers to take them away too.
+- Taking away one end of a way takes the other too. Taking away a level says which ways lead nowhere,
+  and offers to take them away too.
 
 ## Generating
 
@@ -98,8 +111,8 @@ There are five layouts, and every preset is one of them with settings:
 **The promise:** every room can be reached from the way in. If the only way is a secret door, the
 room list says so. It also says when a change by hand has cut a room off.
 
-**The way in** is one cell on each level, at the edge of the map or somewhere inside, as stairs are.
-It has a tool of its own, to move it or put one in a level drawn by hand.
+**The way in** is one cell on each level: at the edge of the map, somewhere inside, or where the stairs
+from another level come out. It has a tool of its own, to move it or put one in a level drawn by hand.
 
 ### Presets
 
@@ -123,7 +136,8 @@ be dangerous.
 - A room can be **locked**, and so can any area. Rerolling works round them, and joins them to what it
   makes. Locks show as faint stripes on the map.
 - **A pin** locks its cell, and the room it's in. If they're unlocked again, a reroll that replaces
-  them takes the pin too, and says so. Pins get locks of their own in Phase 5, when they can be rerolled.
+  them takes the pin too, and says so, unless it's a way to [another level](#levels). Pins get locks of
+  their own in Phase 5, when they can be rerolled.
 - Anything changed by hand is locked at once, rock that's been filled back in included. Rerolling
   says what it will keep. It cuts a passage through locked rock only if a room can't be reached any
   other way.
@@ -143,9 +157,11 @@ be dangerous.
   sheet at the bottom.
 - **The room list** is the dungeon as a published adventure keys it: 1. Guardroom, 2. Collapsed
   shrine, each with its pins. Choosing one goes there. It can be searched, by any words or a room's
-  number, or cut down to some kinds of pin. The other pins turn faint on the map.
-- **The check** is above it, and looks the level over again after every change.
-- **Undo and redo** cover everything, generating included.
+  number, or cut down to some kinds of pin. The other pins turn faint on the map. It says what's found
+  on other levels too.
+- **The check** is above it, and looks the whole dungeon over again after every change.
+- **Levels** are gone between from the map's corner, or with Page Up and Page Down.
+- **Undo and redo** cover everything, generating included. They go to the level that changed.
 
 The map is SVG, as Daedalus's boards are, so icons stay sharp and pins are real buttons. A level of
 100 by 100 is 10,000 cells, too many to draw one by one, so each ground is one path, all the walls
@@ -171,7 +187,7 @@ solid rock, so that filling in the floor under one never loses what was written.
   - **Challenge:** what stands in the way, and ways past it with their DCs. For now a DC is any few
     words, so it suits any game.
   - **Loot:** a list of items, and what guards or hides it.
-  - **Way between levels:** where it leads. That's in words until Phase 4 joins it to another level.
+  - **Way between levels:** what it is, and [where it leads](#levels). An arrow on it says up or down.
   - **Puzzle and inscription:** see below.
 - **Clicking a pin** opens it in the side panel. Pins can be dragged, copied, searched and filtered
   by kind. A finger moves the map instead, unless the pin's already open.
@@ -207,8 +223,8 @@ These are linked from the inscription pin, for text in a made-up language or an 
 plain links to start with.
 
 If Daedalus or Stele changes its link format, this site's links break without a sound. So each
-format lives in one file here, with a test, and the plan for each of those sites should say that
-this one depends on it.
+format lives in one file here, with a test, and the plan for each of those sites says that this one
+depends on it.
 
 ## Loot
 
@@ -343,6 +359,7 @@ the work. The rest wait in the backlog for Tim to choose.
 
 **In the backlog:**
 
+- **Keys to doors on other levels:** a pin opens only doors on its own level so far.
 - **Locks and keys:** the generator places a key, then the door it opens, always in an order that
   can be solved.
 - **Wandering monsters:** a table for each level, and a counter for torches and time.
@@ -394,10 +411,11 @@ src/
   engine/                     plain TypeScript: no React, no DOM
     topology/                 • square and hex
     dungeon.ts · read.ts      • the dungeon, and reading one from untrusted data
+    levels.ts · ways.ts       • adding, moving and removing levels; what joins them
     edit.ts · history.ts      • every change to a dungeon; undo and redo
     stroke.ts                 • what each tool does as it's dragged
     rooms.ts · outline.ts     • where each room is; the line round some cells
-    paths.ts                  • what can be reached
+    paths.ts · explore.ts     • what can be reached, on a level and through the whole dungeon
     pins.ts                   • what a pin is, and what each kind has
     find.ts · check.ts        • searching rooms and pins; the dungeon check
     generate/                 • a file for each step, and each layout; what must hold of a level
@@ -409,8 +427,9 @@ src/
     App.tsx                   • the page the address holds
     Home.tsx · Site.tsx       • the home page and its frame
     NewDungeon.tsx · YourDungeons.tsx · OpenDungeon.tsx   • starting, listing and opening dungeons
+    SizePicker.tsx            • how big a level is
     IconPicker.tsx · IconCredit.tsx   • choosing a picture; naming its maker
-    editor/                   • the map and its pins, the tools, generating, the side panel, and saving
+    editor/                   • the map, levels, pins, tools, generating, side panel and saving
 ```
 
 ## Milestones
@@ -463,9 +482,14 @@ Daedalus's, with their tests. The site has a placeholder home page. It isn't liv
   door otherwise. Inscriptions come back from Stele as puzzles do from Daedalus. Pins don't have locks
   of their own yet.
 
-**Phase 4: Go down.**
+**Phase 4: Go down.** *(done; see below for what changed)*
 - Several levels, ways between them, and the faint level above or below.
 - *Done when* a castle, its cellars and the cave below can be walked by their stairs.
+- *Checked in Chrome:* a castle, cellars and a cave were generated one under another, and walked to the
+  top and back by their stairs. Thirty levels of 100 by 100, with 100 pins on each, open in a fifth of a
+  second, and pan, paint, type and change level at 60 frames a second. Touch was tested by emulation.
+- *Changed from the plan:* a level that's added is joined as it's made. Both ends of a way go together,
+  and a reroll moves stairs rather than lose them. The search and the check cover every level.
 
 **Phase 5: Stock it.**
 - D&D 2014's rules, as the first set of rules, kept apart from the engine as [Rules](#rules) says.
@@ -493,9 +517,9 @@ Daedalus's, with their tests. The site has a placeholder home page. It isn't liv
 - *Done when* it has run a real session.
 
 **Why this order:** drawing comes before generating because the map, its data and undo are needed by
-both. Levels are in the data from Phase 1, so Phase 4 is mostly pages. Rules come straight after
-stocking, before the ten other presets, so that each preset is stocked for both editions once rather
-than gone back over.
+both. Levels were in the data from Phase 1, so Phase 4 changed nothing that was already saved. Rules
+come straight after stocking, before the ten other presets, so that each preset is stocked for both
+editions once rather than gone back over.
 
 ## Risks
 

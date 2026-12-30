@@ -1,14 +1,18 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { cellsOf, EDGES, GROUNDS, LONGEST, newId, roomOf, SOLID, type Dungeon, type Level } from '../../engine/dungeon';
-import { addPin, lock, newPinId, removePin, removeRoom, renumberRoom, resize, withLevel, writeDetails, writePin, writeRoom } from '../../engine/edit';
+import type { Finding } from '../../engine/check';
+import { cellsOf, EDGES, GROUNDS, levelName, levelOf, LONGEST, newId, roomOf, SOLID, type Dungeon, type Level } from '../../engine/dungeon';
+import { addPin, lock, newPinId, removeRoom, renumberRoom, resize, withLevel, writeDetails, writePin, writeRoom } from '../../engine/edit';
+import { explore } from '../../engine/explore';
 import { find, NO_FILTER, type Filter } from '../../engine/find';
 import { begin as beginHistory, change, redo, undo, type History } from '../../engine/history';
 import { generate, rerollOnly, rerollRoom, wholeRooms } from '../../engine/generate/generate';
+import { addLevel, moveLevel, removeLevel, type Adding } from '../../engine/levels';
 import { KIND_NAMES, pinAt, pinOf, pinTitle, type Pin } from '../../engine/pins';
 import { roomPlaces } from '../../engine/rooms';
 import { begin, blockOf, doorNear, edgeNear, extend, finish, type Action, type Stroke } from '../../engine/stroke';
 import { gridOf } from '../../engine/topology/grid';
 import type { Point } from '../../engine/topology/topology';
+import { join, leadsFrom, leadTo, remake, takePin, unjoin } from '../../engine/ways';
 import { download, fileName } from '../../kit/files';
 import { exportFile } from '../../kit/library';
 import { randomSeed } from '../../kit/rng';
@@ -18,6 +22,7 @@ import { MATERIALS } from '../../sisters/stele';
 import { IconCredit } from '../IconCredit';
 import { cellsPath, EDGE_NAMES, GROUND_NAMES, sidesPath } from './drawing';
 import { GeneratePanel, type Recipe } from './GeneratePanel';
+import { LevelSwitch, NewLevel, WayPart, type Faint } from './Levels';
 import { MapView } from './MapView';
 import { CheckPanel, LevelPanel, RoomList, RoomPanel, roomTitle } from './panels';
 import { KIND_PICTURES, pictureOf } from './pinLooks';
@@ -51,14 +56,21 @@ interface Chosen {
   isNew?: boolean;
 }
 
+/** What a tool's in hand when a level's opened: one that's already drawn is there to look at, and an empty one to draw. */
+const toolFor = (level: Level) => (level.ground.every((ground) => ground === SOLID) ? FIRST_SETTINGS.tool : 'select');
+
 /** Whether what's typed should go where it's typed, rather than be a tool's key. */
 const isTyping = (target: EventTarget | null) => target instanceof HTMLElement && (target.closest('input:not([type=checkbox]), textarea, select') !== null || target.isContentEditable);
 
 /** Building a dungeon: its map, the tools to draw it with, and what's in it. */
 export function Editor({ dungeon: opened, last, onOpen, onReload }: EditorProps) {
   const [history, setHistory] = useState<History<Dungeon>>(() => beginHistory(opened));
-  // A dungeon that's already drawn is opened to look at, and an empty one to draw.
-  const [settings, setSettings] = useState<Settings>(() => (opened.levels[0].ground.every((ground) => ground === SOLID) ? FIRST_SETTINGS : { ...FIRST_SETTINGS, tool: 'select' }));
+  const [settings, setSettings] = useState<Settings>(() => ({ ...FIRST_SETTINGS, tool: toolFor(opened.levels[0]) }));
+  /** The level that's open. */
+  const [levelId, setLevelId] = useState(opened.levels[0].id);
+  const [faint, setFaint] = useState<Faint>('');
+  /** A level that's being added, from where the side panel would be: where it goes, and the pin that's to lead to it, or 0. */
+  const [adding, setAdding] = useState<{ where: Adding['where']; pin: number } | null>(null);
   const [chosen, setChosen] = useState<Chosen | null>(null);
   /** Whether clicking a door says that the chosen pin opens it. */
   const [choosingDoors, setChoosingDoors] = useState(false);
@@ -76,26 +88,42 @@ export function Editor({ dungeon: opened, last, onOpen, onReload }: EditorProps)
   const [said, setSaid] = useState('');
 
   const dungeon = history.present;
-  // One level for now. More come with Phase 4.
-  const level = dungeon.levels[0];
+  const level = levelOf(dungeon, levelId) ?? dungeon.levels[0];
+  const levelAt = dungeon.levels.indexOf(level);
+  const behind = dungeon.levels[levelAt + (faint === 'above' ? -1 : 1)];
   const shown = useMemo(() => (drawing ? finish(drawing).level : level), [drawing, level]);
   const selected = chosen?.what === 'room' ? roomOf(level, chosen.id) : null;
   const room = selected ? selected.room.id : 0;
   const pin = chosen?.what === 'pin' ? pinOf(level, chosen.id) : null;
-  const found = useMemo(() => find(level, filter), [level, filter]);
+  const { from } = useMemo(() => explore(dungeon), [dungeon.levels]).get(level.id)!;
+  const going = useMemo(() => leadsFrom(dungeon, level), [dungeon.levels, level]);
+  // The same until one of them goes somewhere else, so that the pins aren't drawn again for nothing.
+  const leads = useMemo(() => going, [JSON.stringify([...going])]);
+  const found = useMemo(() => find(level, filter, leads), [level, filter, leads]);
+  const elsewhere = useMemo(
+    () =>
+      dungeon.levels.flatMap((other) => {
+        const found = other === level ? null : find(other, filter, leadsFrom(dungeon, other));
+        return found && found.rooms.size + found.pins.size > 0 ? [{ level: other, name: levelName(dungeon, other.id), found }] : [];
+      }),
+    [dungeon.levels, level, filter],
+  );
   const grid = gridOf(level);
   const { extent } = grid;
-  const [recipe, setRecipe] = useState<Recipe>(() => ({ preset: presetOf(level.recipe?.preset) ?? PRESETS[0], settings: level.recipe?.settings ?? {} }));
+  /** What's been chosen to make each level as, where that isn't what it was made as last. */
+  const [recipes, setRecipes] = useState<Readonly<Record<string, Recipe>>>({});
+  const recipe = recipes[level.id] ?? { preset: presetOf(level.recipe?.preset) ?? PRESETS[0], settings: level.recipe?.settings ?? {} };
 
   function choose(next: Chosen | null) {
     setChosen(next);
     setChoosingDoors(false);
+    setAdding(null);
   }
   const openRoom = (id: number) => choose(id === 0 ? null : { what: 'room', id });
   const openPin = (id: number) => choose({ what: 'pin', id });
 
   const apply = (edit: (dungeon: Dungeon) => Dungeon, key: string | null = null) => setHistory((history) => change(history, edit(history.present), key));
-  const editLevel = (edit: (level: Level) => Level, key: string | null = null) => apply((dungeon) => withLevel(dungeon, level.id, edit), key);
+  const editLevel = (edit: (level: Level) => Level, key: string | null = null) => apply((dungeon) => withLevel(dungeon, level.id, edit), key && `${level.id} ${key}`);
 
   // Saving
 
@@ -240,7 +268,7 @@ export function Editor({ dungeon: opened, last, onOpen, onReload }: EditorProps)
       `${cell[0].toUpperCase()}${cell.slice(1)} ${column + 1}, ${row + 1}`,
       GROUND_NAMES[GROUNDS[level.ground[under]]].toLowerCase(),
       room && roomTitle(room.room, room.number),
-      pin && `${KIND_NAMES[pin.kind]}: ${pinTitle(pin)}`,
+      pin && `${KIND_NAMES[pin.kind]}: ${pinTitle(pin, leads)}`,
       edge >= 0 && level.edges[edge] !== 0 && EDGE_NAMES[EDGES[level.edges[edge]]].toLowerCase(),
     ]
       .filter(Boolean)
@@ -260,15 +288,77 @@ export function Editor({ dungeon: opened, last, onOpen, onReload }: EditorProps)
     else look((view) => view);
   }
   const showCell = (cell: number) => look((view) => centred(view, grid.centre(cell), box.current));
-  /** Opens a room or a pin from a list, and shows where it is. */
-  function goTo({ what, id }: Chosen) {
+  /** Opens a room or a pin from a list, on this level or another, and shows where it is. */
+  function goTo({ what, id }: Chosen, there = level) {
+    if (there !== level) goToLevel(there);
     choose({ what, id });
-    const cell = what === 'pin' ? pinOf(level, id)?.cell : roomPlaces(level).get(id)?.middle;
-    if (cell !== undefined) showCell(cell);
+    const cell = what === 'pin' ? pinOf(there, id)?.cell : roomPlaces(there).get(id)?.middle;
+    const { centre, extent } = gridOf(there);
+    if (cell !== undefined) setView((view) => held(centred(view, centre(cell), box.current), extent, box.current));
   }
 
-  const takeBack = () => setHistory(undo);
-  const putBack = () => setHistory(redo);
+  function openFinding({ level: id, about }: Finding) {
+    const there = levelOf(dungeon, id);
+    if (there && about) goTo(about, there);
+    else if (there) goToLevel(there);
+  }
+
+  // Going from level to level
+
+  /** Opens another level, as it was looking at this one if they're the same size, so that what's above or below stays in sight. */
+  function goToLevel(next: Level) {
+    draw(null);
+    setHovering(null);
+    choose(null);
+    setLevelId(next.id);
+    const there = gridOf(next).extent;
+    if (there.width !== extent.width || there.height !== extent.height) setView(fit(there, box.current));
+  }
+  /** Goes to the other end of the chosen way. */
+  function follow() {
+    const lead = pin && leads.get(pin.id);
+    const there = lead && levelOf(dungeon, lead.level);
+    if (!there) return;
+    goTo({ what: 'pin', id: lead.pin }, there);
+    setSheet(false);
+  }
+  function add(made: Adding) {
+    const next = addLevel(dungeon, made);
+    const added = levelOf(next, made.level.id);
+    if (!added) return;
+    apply(() => next);
+    goToLevel(added);
+    setSettings((settings) => ({ ...settings, tool: made.making ? 'select' : FIRST_SETTINGS.tool }));
+    setSheet(false);
+  }
+  function takeAway(ways: boolean) {
+    const next = removeLevel(dungeon, level.id, ways);
+    setSaid(`${levelName(dungeon, level.id)} has gone. Undo brings it back.`);
+    apply(() => next);
+    goToLevel(next.levels[Math.min(levelAt, next.levels.length - 1)]);
+  }
+  /** Takes the chosen pin off the map, and its other end with it. */
+  function takeOff() {
+    if (!pin) return;
+    const lead = leads.get(pin.id);
+    apply((dungeon) => takePin(dungeon, { level: level.id, pin: pin.id }));
+    if (lead) setSaid(`Its other end, on ${levelName(dungeon, lead.level)}, went too. Undo brings both back.`);
+    choose(null);
+  }
+
+  /** Undoes or redoes, and goes to the level where that changed something, if it isn't this one. */
+  function travel(step: (history: History<Dungeon>) => History<Dungeon>) {
+    const next = step(history);
+    if (next === history) return;
+    setHistory(next);
+    const { levels } = next.present;
+    const here = levels.find(({ id }) => id === level.id);
+    const [changed] = levels.filter((each) => !dungeon.levels.includes(each));
+    if (!here) goToLevel(changed ?? levels[Math.min(levelAt, levels.length - 1)]);
+    else if (here === level && changed) goToLevel(changed);
+  }
+  const takeBack = () => travel(undo);
+  const putBack = () => travel(redo);
 
   /** Changes tool, or what one's set to. */
   function pickUp(next: Settings) {
@@ -290,6 +380,11 @@ export function Editor({ dungeon: opened, last, onOpen, onReload }: EditorProps)
     const step = 80;
     if (tool) pickUp({ ...settings, tool: tool.id });
     else if (key === 'f') showAll();
+    // The side panel scrolls by them, when it's what was last clicked.
+    else if ((key === 'pageup' || key === 'pagedown') && !(event.target instanceof Element && event.target.closest('.side'))) {
+      const next = dungeon.levels[levelAt + (key === 'pageup' ? -1 : 1)];
+      if (next) goToLevel(next);
+    }
     else if (key === '+' || key === '=') zoomBy(1.25);
     else if (key === '-') zoomBy(0.8);
     else if (key === 'arrowleft') look((view) => pan(view, step, 0));
@@ -302,8 +397,7 @@ export function Editor({ dungeon: opened, last, onOpen, onReload }: EditorProps)
       else if (settings.tool === 'pin' && typeof settings.pin !== 'string') setSettings({ ...settings, pin: settings.pin.kind });
       else choose(null);
     } else if (key === 'delete' && pin) {
-      editLevel((level) => removePin(level, pin.id));
-      choose(null);
+      takeOff();
       // Space on a button or a tick box presses it.
     } else if (key === ' ' && !(event.target instanceof HTMLButtonElement || event.target instanceof HTMLInputElement)) setSpaced(true);
     else return;
@@ -382,7 +476,7 @@ export function Editor({ dungeon: opened, last, onOpen, onReload }: EditorProps)
         onChange={pickUp}
         kind={level.kind}
         room={selected && roomTitle(selected.room, selected.number)}
-        choosingDoorsFor={choosingDoors && pin ? pinTitle(pin) : null}
+        choosingDoorsFor={choosingDoors && pin ? pinTitle(pin, leads) : null}
         onDoorsChosen={() => setChoosingDoors(false)}
       />
 
@@ -393,6 +487,8 @@ export function Editor({ dungeon: opened, last, onOpen, onReload }: EditorProps)
             view={view}
             onView={setView}
             onBox={onBox}
+            behind={(faint !== '' && behind) || null}
+            leads={leads}
             solid={presetOf(level.recipe?.preset)?.solid ?? 'rock'}
             showLocks={settings.tool === 'reroll'}
             selected={room}
@@ -416,6 +512,18 @@ export function Editor({ dungeon: opened, last, onOpen, onReload }: EditorProps)
             }}
           />
           {bare && !drawing && <p className="map-hint">Drag on the map to dig out the first room, or generate a level.</p>}
+          <LevelSwitch
+            dungeon={dungeon}
+            level={level}
+            onGo={goToLevel}
+            onAdd={() => {
+              choose(null);
+              setAdding({ where: 'below', pin: 0 });
+              setSheet(true);
+            }}
+            faint={faint}
+            onFaint={setFaint}
+          />
           <div className="map-buttons">
             <button type="button" aria-label="Closer" title="Closer (+)" onClick={() => zoomBy(1.25)}>
               +
@@ -431,13 +539,16 @@ export function Editor({ dungeon: opened, last, onOpen, onReload }: EditorProps)
         </div>
 
         <button type="button" className="sheet-button" aria-expanded={sheet} onClick={() => setSheet(!sheet)}>
-          {sheet ? 'Back to the map' : selected ? roomTitle(selected.room, selected.number) : pin ? pinTitle(pin) : 'Rooms and level'}
+          {sheet ? 'Back to the map' : selected ? roomTitle(selected.room, selected.number) : pin ? pinTitle(pin, leads) : adding ? 'New level' : 'Rooms and level'}
         </button>
         <aside className={sheet ? 'side open' : 'side'}>
-          {selected ? (
+          {adding ? (
+            <NewLevel key={level.id} dungeon={dungeon} level={level} where={adding.where} pin={adding.pin} onAdd={add} onClose={() => setAdding(null)} />
+          ) : selected ? (
             <RoomPanel
-              key={room}
+              key={`${level.id} ${room}`}
               level={level}
+              leads={leads}
               room={selected.room}
               number={selected.number}
               onWrite={(words, field) => editLevel((level) => writeRoom(level, room, words), `room ${room} ${field}`)}
@@ -461,11 +572,26 @@ export function Editor({ dungeon: opened, last, onOpen, onReload }: EditorProps)
             />
           ) : pin ? (
             <PinPanel
-              key={`pin ${pin.id}`}
+              key={`${level.id} pin ${pin.id}`}
               level={level}
               pin={pin}
               isNew={chosen?.isNew === true}
               material={presetOf(level.recipe?.preset)?.material ?? MATERIALS[0].id}
+              way={
+                <WayPart
+                  dungeon={dungeon}
+                  level={level}
+                  pin={pin}
+                  lead={leads.get(pin.id)}
+                  onRemake={(how) => apply((dungeon) => remake(dungeon, { level: level.id, pin: pin.id }, how))}
+                  onWords={(leadsTo) => editLevel((level) => writeDetails(level, pin.id, 'way', { leadsTo }), `pin ${pin.id} leadsTo`)}
+                  onFollow={follow}
+                  onUnjoin={() => apply((dungeon) => unjoin(dungeon, { level: level.id, pin: pin.id }))}
+                  onLeadTo={(to) => apply((dungeon) => leadTo(dungeon, { level: level.id, pin: pin.id }, to))}
+                  onJoin={(other) => apply((dungeon) => join(dungeon, { level: level.id, pin: pin.id }, other))}
+                  onNewLevel={(where) => setAdding({ where, pin: pin.id })}
+                />
+              }
               choosingDoors={choosingDoors}
               onWrite={(change, field) => editLevel((level) => writePin(level, pin.id, change), `pin ${pin.id} ${field}`)}
               onDetails={(kind, change, field) => editLevel((level) => writeDetails(level, pin.id, kind, change), `pin ${pin.id} ${field}`)}
@@ -482,10 +608,7 @@ export function Editor({ dungeon: opened, last, onOpen, onReload }: EditorProps)
                 setSheet(false);
                 pickUp({ ...settings, tool: 'pin', pin });
               }}
-              onRemove={() => {
-                editLevel((level) => removePin(level, pin.id));
-                choose(null);
-              }}
+              onRemove={takeOff}
               onClose={() => choose(null)}
             />
           ) : (
@@ -493,7 +616,7 @@ export function Editor({ dungeon: opened, last, onOpen, onReload }: EditorProps)
               <GeneratePanel
                 level={level}
                 recipe={recipe}
-                onChange={setRecipe}
+                onChange={(recipe) => setRecipes({ ...recipes, [level.id]: recipe })}
                 onGenerate={() => {
                   setSheet(false);
                   reroll((making) => generate(level, making));
@@ -501,11 +624,25 @@ export function Editor({ dungeon: opened, last, onOpen, onReload }: EditorProps)
                 onRerollOnly={(what) => reroll((making) => rerollOnly(level, making, what))}
                 onUnlock={() => editLevel((level) => lock(level, [...level.locked.keys()], false))}
               />
-              <CheckPanel level={level} onOpen={goTo} />
-              <RoomList level={level} filter={filter} onFilter={setFilter} onOpen={(id) => goTo({ what: 'room', id })} onOpenPin={(id) => goTo({ what: 'pin', id })} />
-              <LevelPanel
-                key={`${level.width} ${level.height}`}
+              <CheckPanel dungeon={dungeon} level={level} onOpen={openFinding} />
+              <RoomList
                 level={level}
+                leads={leads}
+                from={from}
+                elsewhere={elsewhere}
+                onGo={goToLevel}
+                filter={filter}
+                onFilter={setFilter}
+                onOpen={(id) => goTo({ what: 'room', id })}
+                onOpenPin={(id) => goTo({ what: 'pin', id })}
+              />
+              <LevelPanel
+                key={`${level.id} ${level.width} ${level.height}`}
+                dungeon={dungeon}
+                level={level}
+                onName={(name) => editLevel((level) => ({ ...level, name }), 'name')}
+                onMove={(by) => apply((dungeon) => moveLevel(dungeon, level.id, by))}
+                onRemove={takeAway}
                 onResize={(width, height) => editLevel((level) => resize(level, width, height))}
                 onScale={(scale) => editLevel((level) => ({ ...level, scale }), 'scale')}
               />

@@ -19,7 +19,7 @@ export const dungeon: Preset = {
   ],
   purposes: [
     { name: 'Entrance hall', place: 'first' },
-    { name: 'Foot of the stairs', place: 'first' },
+    { name: 'Stairwell', place: 'first' },
     { name: 'Guard post', place: 'first' },
     { name: 'Throne room', place: 'last' },
     { name: 'Lair', place: 'last' },

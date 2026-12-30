@@ -464,6 +464,7 @@ details[open] > summary {
   --grid: rgb(31 42 48 / 0.28);
   --texture: rgb(31 42 48 / 0.4);
   --rock-texture: rgb(31 42 48 / 0.13);
+  --behind: #8a2fb8;
   display: flex;
   flex-direction: column;
   height: 100vh;
@@ -490,6 +491,7 @@ details[open] > summary {
     --grid: rgb(232 226 214 / 0.2);
     --texture: rgb(232 226 214 / 0.35);
     --rock-texture: rgb(232 226 214 / 0.09);
+    --behind: #cf8df0;
   }
 }
 
@@ -601,6 +603,16 @@ details[open] > summary {
 .side-panel h2,
 .side-panel p {
   margin: 0;
+}
+
+.side-panel h3 {
+  margin: 0.6rem 0 0.2rem;
+  font-size: 0.95rem;
+}
+
+.side-panel ul:not([class]) {
+  margin: 0;
+  padding-left: 1.2rem;
 }
 
 .side-panel .close {
@@ -976,6 +988,31 @@ details[open] > summary {
   stroke-width: 4px;
 }
 
+/* Which way stairs go, on the corner of their picture. */
+.map .turn {
+  fill: #fff;
+  stroke: var(--kind);
+  stroke-width: 1.5px;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+}
+
+/* Another level showing through. */
+.map .behind {
+  pointer-events: none;
+}
+
+.map .behind path {
+  stroke: var(--behind);
+  stroke-width: 3;
+  stroke-opacity: 0.75;
+}
+
+.map .behind .dug {
+  fill: var(--behind);
+  fill-opacity: 0.12;
+}
+
 .map .preview {
   stroke: var(--accent);
   stroke-width: 3px;
@@ -1036,6 +1073,40 @@ details[open] > summary {
 .map-buttons button {
   min-width: 2.4rem;
   padding: 0.3rem 0.6rem;
+}
+
+/* Which level it is, over the map's other corner. */
+.levels {
+  position: absolute;
+  top: 0.6rem;
+  left: 0.6rem;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.25rem;
+  max-width: calc(100% - 9.5rem);
+}
+
+.levels .row {
+  flex-wrap: nowrap;
+  gap: 0.25rem;
+  max-width: 100%;
+}
+
+.levels button {
+  flex: none;
+  padding: 0.3rem 0.6rem;
+}
+
+.levels select {
+  min-width: 0;
+  max-width: 16rem;
+  text-overflow: ellipsis;
+}
+
+.levels .small > * {
+  padding-block: 0.2rem;
+  font-size: 0.85rem;
 }
 
 .map-status {

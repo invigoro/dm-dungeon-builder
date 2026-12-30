@@ -103,14 +103,14 @@ export function Toolbar({ settings, onChange, kind, room, choosingDoorsFor, onDo
             <>
               {typeof settings.pin !== 'string' && (
                 <button type="button" className="kind" aria-pressed="true" title="Stop copying it" onClick={() => typeof settings.pin !== 'string' && set({ pin: settings.pin.kind })}>
-                  <Badge kind={settings.pin.kind} icon={settings.pin.icon} />
+                  <Badge of={settings.pin} />
                   Copies of “{pinTitle(settings.pin)}”
                 </button>
               )}
               <span className="kinds" role="group" aria-label="Kind of pin to put down">
                 {PIN_KINDS.map((each) => (
                   <button key={each} type="button" aria-pressed={settings.pin === each} title={`Click the map to put ${each === 'way' ? 'stairs' : /^[aei]/.test(each) ? `an ${each}` : each === 'loot' ? 'loot' : `a ${each}`} there`} onClick={() => set({ pin: each })}>
-                    <Badge kind={each} />
+                    <Badge of={each} />
                     {KIND_NAMES[each]}
                   </button>
                 ))}

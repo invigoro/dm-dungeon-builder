@@ -7,6 +7,9 @@ import { hills } from './noise';
 import type { Feature } from './settings';
 import { apart, around, eachEdge, flood, FLOOR, isAtRim, type Work } from './work';
 
+/** Where the players will be standing: the way in, and wherever a way comes out. */
+const standing = ({ wayIn, before }: Work) => new Set([wayIn, ...before.pins.filter((pin) => pin.kind === 'way').map((pin) => pin.cell)]);
+
 /** Puts down each of a preset's features, on whatever's free. */
 export function layGround(work: Work, features: readonly Feature[]): void {
   const { grid, settings, random, cells, ground, roomAt } = work;
@@ -14,8 +17,9 @@ export function layGround(work: Work, features: readonly Feature[]): void {
   const much = settings.rough / 50;
   if (much === 0) return;
 
-  // Doorways, and the way in, are left clear.
-  const clear = new Set([work.wayIn]);
+  // Doorways, the way in, and stairs are left clear.
+  const stood = standing(work);
+  const clear = new Set(stood);
   eachEdge(work, (edge, cell, other) => {
     if (work.edges[edge] !== NONE || roomAt[cell] !== roomAt[other]) clear.add(cell).add(other);
   });
@@ -23,7 +27,7 @@ export function layGround(work: Work, features: readonly Feature[]): void {
   const left = new Map<number, number>();
   for (const room of roomAt) if (room !== 0) left.set(room, (left.get(room) ?? 0) + 0.5);
   const put = (cell: number, code: number, doorways = false) => {
-    if (cell < 0 || !work.free[cell] || ground[cell] === SOLID || (!doorways && clear.has(cell)) || cell === work.wayIn) return;
+    if (cell < 0 || !work.free[cell] || ground[cell] === SOLID || (!doorways && clear.has(cell)) || stood.has(cell)) return;
     if (!isWalkable(code)) {
       const spare = left.get(roomAt[cell]) ?? Infinity;
       if (spare < 1) return;
@@ -74,8 +78,9 @@ function river(work: Work, code: number, put: (cell: number, code: number, doorw
 /** Sinks scraps of dry land that aren't worth reaching. Whatever's still cut off is joined up afterwards, by planks. */
 function bridge(work: Work): void {
   const { grid, ground, free, roomAt } = work;
+  const stood = standing(work);
   for (const area of areasOf(work).areas) {
-    if (area.length > 2 || area.includes(work.wayIn) || area.some((cell) => !free[cell])) continue;
+    if (area.length > 2 || area.some((cell) => stood.has(cell)) || area.some((cell) => !free[cell])) continue;
     const round = around(grid, area[0]).find((beside) => free[beside] && ground[beside] !== SOLID && !isWalkable(ground[beside]));
     // A room always keeps somewhere to stand.
     const last = area.some((cell) => roomAt[cell] !== 0 && !roomAt.some((room, other) => room === roomAt[cell] && !area.includes(other) && isWalkable(ground[other])));

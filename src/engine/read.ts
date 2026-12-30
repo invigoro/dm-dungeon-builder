@@ -5,7 +5,7 @@
  */
 import { EDGES, GROUNDS, isId, LARGEST, LONGEST, MOST_LEVELS, MOST_ROOMS, NONE, RULES, SMALLEST, SOLID, type Dungeon, type Level, type Room, type Rules } from './dungeon';
 import { readSettings } from './generate/settings';
-import { BLANK, HARDNESS, isWebLink, LINKS, longest, MOST_DOORS, MOST_PINS, MOST_ROWS, PIN_KINDS, ROWS, type Pin, type PinKind } from './pins';
+import { BLANK, HARDNESS, isWebLink, LINKS, longest, MOST_DOORS, MOST_PINS, MOST_ROWS, PIN_KINDS, ROWS, WAYS, type Pin, type PinKind } from './pins';
 import { gridOf } from './topology/grid';
 import { GRID_KINDS, type GridKind } from './topology/topology';
 import { isIconName } from '../kit/iconNames';
@@ -123,6 +123,8 @@ function readDetails(data: unknown, kind: PinKind): unknown {
       }
       // Half a link is no use, and one that isn't to the web could do anything.
       if (LINKS.has(field)) return [field, typeof value === 'string' && value.length <= longest(field) && isWebLink(value) ? value : ''];
+      if (field === 'how') return [field, WAYS.find((way) => way === value) ?? 'stairs'];
+      if (field === 'join') return [field, isId(value) ? value : ''];
       if (field === 'hard') return [field, HARDNESS.some((hard) => hard === value) ? value : ''];
       return [field, text(value, longest(field))];
     }),
@@ -211,10 +213,21 @@ export function readDungeon(data: unknown): Dungeon | null {
   if (levels.some((level) => level === null)) return null;
   const ids = new Set(levels.map((level) => level!.id));
   if (ids.size !== levels.length) return null;
+  // A way has two ends, however many say they're one.
+  const ends = new Map<string, number>();
+  const joined = (levels as Level[]).map((level) => ({
+    ...level,
+    pins: level.pins.map((pin) => {
+      const { way } = pin.more;
+      if (!way || way.join === '') return pin;
+      ends.set(way.join, (ends.get(way.join) ?? 0) + 1);
+      return ends.get(way.join)! > 2 ? { ...pin, more: { ...pin.more, way: { ...way, join: '' } } } : pin;
+    }),
+  }));
   return {
     id: input.id,
     title: text(input.title, LONGEST.title),
     rules: RULES.includes(input.rules as Rules) ? (input.rules as Rules) : 'dnd-2014',
-    levels: levels as Level[],
+    levels: joined,
   };
 }

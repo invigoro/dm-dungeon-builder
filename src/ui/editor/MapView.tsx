@@ -1,7 +1,7 @@
-import { useCallback, useEffect, useMemo, useRef, type PointerEvent } from 'react';
+import { memo, useCallback, useEffect, useMemo, useRef, type PointerEvent, type TouchEvent } from 'react';
 import { isDoor, type Level } from '../../engine/dungeon';
 import type { Solid } from '../../engine/generate/settings';
-import { pinOf } from '../../engine/pins';
+import { pinOf, type Leads } from '../../engine/pins';
 import { roomPlaces } from '../../engine/rooms';
 import { gridOf } from '../../engine/topology/grid';
 import { CELL, type Point } from '../../engine/topology/topology';
@@ -16,6 +16,10 @@ interface MapViewProps {
   onView(change: (view: View) => View): void;
   /** How big the map's window is, when it's first known and whenever it changes. */
   onBox(box: Box): void;
+  /** Another level to show faintly through this one, or null. */
+  behind: Level | null;
+  /** Where the pins that join this level to another go. */
+  leads: Leads;
   /** What solid cells look like. */
   solid: Solid;
   /** Whether to show which cells are locked. */
@@ -50,7 +54,7 @@ const STILL = 5;
 const FINEST = 7;
 
 /** The map: drawn, dragged, zoomed and drawn on. */
-export function MapView({ level, view, onView, onBox, solid, showLocks, selected, selectedPin, found, preview, panning, onGrab, onOpenPin, onStart, onMove, onEnd, onCancel, onTap, onHover }: MapViewProps) {
+export function MapView({ level, view, onView, onBox, behind, leads, solid, showLocks, selected, selectedPin, found, preview, panning, onGrab, onOpenPin, onStart, onMove, onEnd, onCancel, onTap, onHover }: MapViewProps) {
   const svg = useRef<SVGSVGElement>(null);
   const pointers = useRef(new Map<number, Point>());
   const doing = useRef<'nothing' | 'panning' | 'drawing' | 'carrying' | 'pinching'>('nothing');
@@ -201,6 +205,15 @@ export function MapView({ level, view, onView, onBox, solid, showLocks, selected
     pointers.current.set(event.pointerId, at);
   }
 
+  /**
+   * A tap has been seen to by the time it's over, so nothing more should come of it: a browser would go on to
+   * click whatever's under the finger by then, such as the panel that the tap has opened.
+   */
+  function onTouchEnd(event: TouchEvent) {
+    event.preventDefault();
+    if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+  }
+
   function onPointerUp(event: PointerEvent, given = false) {
     if (!pointers.current.delete(event.pointerId)) return;
     if (doing.current === 'drawing') {
@@ -233,6 +246,7 @@ export function MapView({ level, view, onView, onBox, solid, showLocks, selected
       onPointerUp={(event) => onPointerUp(event)}
       onPointerCancel={(event) => onPointerUp(event, true)}
       onPointerLeave={() => onHover(null)}
+      onTouchEnd={onTouchEnd}
     >
       <defs>
         <pattern id="grid-lines" patternUnits="userSpaceOnUse" width={tile.width} height={tile.height}>
@@ -245,6 +259,7 @@ export function MapView({ level, view, onView, onBox, solid, showLocks, selected
         {view.scale * CELL >= FINEST && lines}
         <path className="picked" d={picked} />
         <path style={{ fill: 'url(#locked)' }} d={locks} />
+        {behind && <Behind level={behind} />}
         {walls}
         {entrance && (
           <g className="way-in" transform={`translate(${entrance.x} ${entrance.y}) scale(${number / 15})${pinOnWayIn ? ' translate(-15 -15) scale(0.6)' : ''}`}>
@@ -267,12 +282,31 @@ export function MapView({ level, view, onView, onBox, solid, showLocks, selected
           })}
         </g>
         <path className="opened" d={opened} />
-        <Pins pins={pins} kind={kind} width={width} height={height} size={number} chosen={selectedPin} found={found} onOpen={onOpen} />
+        <Pins pins={pins} leads={leads} kind={kind} width={width} height={height} size={number} chosen={selectedPin} found={found} onOpen={onOpen} />
         <path className="preview" d={preview} />
       </g>
     </svg>
   );
 }
+
+/** Another level, showing through this one: where it's been dug out, its walls and doors, and its stairs. */
+const Behind = memo(function Behind({ level }: { level: Level }) {
+  const { centre } = gridOf(level);
+  const { walls, leaves } = edgePaths(level);
+  const reach = CELL * 0.38;
+  return (
+    <g className="behind">
+      <path className="dug" d={openPath(level)} />
+      <path d={walls + leaves} />
+      {level.pins
+        .filter((pin) => pin.kind === 'way')
+        .map((pin) => {
+          const { x, y } = centre(pin.cell);
+          return <path key={pin.id} className="stood" d={`M${x - reach} ${y - reach}h${reach * 2}v${reach * 2}h${-reach * 2}zl${reach * 2} ${reach * 2}m0 ${-reach * 2}l${-reach * 2} ${reach * 2}`} />;
+        })}
+    </g>
+  );
+});
 
 /** What each kind of ground has drawn over its colour, so that they can be told apart without it; and what's solid, and what's locked. */
 function Textures() {

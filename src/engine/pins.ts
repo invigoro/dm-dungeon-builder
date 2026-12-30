@@ -42,6 +42,11 @@ export interface Item {
 /** How hard an encounter is. */
 export const HARDNESS = ['low', 'moderate', 'high'] as const;
 
+/** What can join one level to another. Saved by name, as kinds of pin are. */
+export const WAYS = ['stairs', 'ladder', 'shaft', 'trapdoor', 'portal'] as const;
+export type WayKind = (typeof WAYS)[number];
+export const WAY_NAMES: Record<WayKind, string> = { stairs: 'Stairs', ladder: 'Ladder', shaft: 'Shaft', trapdoor: 'Trapdoor', portal: 'Portal' };
+
 /** What each kind of pin has besides what they all do, with nothing in it yet. */
 export const BLANK = {
   encounter: { creatures: [] as readonly Creature[], hard: '', doing: '' },
@@ -54,7 +59,11 @@ export const BLANK = {
   loot: { items: [] as readonly Item[], kept: '' },
   character: {},
   feature: {},
-  way: { leadsTo: '' },
+  /**
+   * `leadsTo` is for a way that goes somewhere there's no map of. One that joins two levels has a pin at
+   * each end, and `join` is an id that only the two of them have.
+   */
+  way: { how: 'stairs' as WayKind, leadsTo: '', join: '' },
   note: {},
 };
 export type Details = typeof BLANK;
@@ -115,6 +124,8 @@ export const longest = (field: string) => LIMITS[field] ?? LONGEST.name;
 
 /** The fields that hold links, which are followed, so are only ever kept if they're to the web. */
 export const LINKS: ReadonlySet<string> = new Set(['maker', 'player', 'carved']);
+/** The fields that aren't writing: a link, or what's been chosen from a list. */
+const UNWRITTEN: ReadonlySet<string> = new Set([...LINKS, 'how', 'join']);
 export const isWebLink = (text: string) => /^https:\/\/[^\s"'<>\\]+$/.test(text);
 
 export const pinOf = (level: Pick<Level, 'pins'>, id: number): Pin | null => level.pins.find((pin) => pin.id === id) ?? null;
@@ -125,6 +136,23 @@ export const pinsIn = (level: Level, room: number): Pin[] => level.pins.filter((
 /** What a pin has as one of the kinds. */
 export const detailsOf = <K extends PinKind>(pin: Pin, kind: K): Details[K] => (pin.more[kind] as Details[K] | undefined) ?? BLANK[kind];
 
+/** The id a way shares with its other end, or ''. A pin that's some other kind now isn't an end of anything. */
+export const joinOf = (pin: Pin): string => (pin.kind === 'way' ? detailsOf(pin, 'way').join : '');
+
+/** Where a way that's joined goes. */
+export interface Lead {
+  /** The level its other end's on, and that end's pin. */
+  level: string;
+  pin: number;
+  /** Which way that is, or '' if it's neither. */
+  turn: 'up' | 'down' | '';
+  /** The same in words: "down to the cellars". */
+  says: string;
+}
+/** Where each of a level's joined ways goes, by its pin. `leadsFrom` (levels.ts) finds them. */
+export type Leads = ReadonlyMap<number, Lead>;
+export const NO_LEADS: Leads = new Map();
+
 const isEmpty = (row: object) => Object.values(row).every((text) => text.trim() === '');
 const lines = <Row extends object>(rows: readonly Row[], say: (row: Row) => string) =>
   rows
@@ -132,8 +160,8 @@ const lines = <Row extends object>(rows: readonly Row[], say: (row: Row) => stri
     .map(say)
     .join(', ');
 
-/** What a pin's called: its title, or else what's in it, or else only its kind. */
-export function pinTitle(pin: Pin): string {
+/** What a pin's called: its title, or else what's in it or where it goes, or else only its kind. */
+export function pinTitle(pin: Pin, leads: Leads = NO_LEADS): string {
   const cut = (text: string) => (text.length > 60 ? `${text.slice(0, 59).trimEnd()}…` : text);
   const inIt = () => {
     switch (pin.kind) {
@@ -146,24 +174,25 @@ export function pinTitle(pin: Pin): string {
         return words && `“${words}”`;
       }
       case 'way': {
-        const to = detailsOf(pin, 'way').leadsTo.trim();
-        return to && `To ${to}`;
+        const { how, leadsTo } = detailsOf(pin, 'way');
+        const to = leads.get(pin.id)?.says ?? (leadsTo.trim() && `to ${leadsTo.trim()}`);
+        return to && `${WAY_NAMES[how]} ${to}`;
       }
       default:
         return '';
     }
   };
-  return pin.title.trim() || cut(inIt()) || (pin.kind === 'way' ? 'Unnamed stairs' : `Unnamed ${KIND_NAMES[pin.kind].toLowerCase()}`);
+  return pin.title.trim() || cut(inIt()) || `Unnamed ${(pin.kind === 'way' ? WAY_NAMES[detailsOf(pin, 'way').how] : KIND_NAMES[pin.kind]).toLowerCase()}`;
 }
 
 /** Everything written in a pin, as it is now, its links and what it said as another kind left out. */
 export function writtenIn(pin: Pin): string[] {
   const more = Object.entries(detailsOf(pin, pin.kind)).flatMap(([field, value]: [string, string | readonly object[]]) =>
-    LINKS.has(field) ? [] : typeof value === 'string' ? [value] : value.flatMap((row) => Object.values(row) as string[]),
+    UNWRITTEN.has(field) ? [] : typeof value === 'string' ? [value] : value.flatMap((row) => Object.values(row) as string[]),
   );
   return [pin.title, pin.readAloud, pin.notes, ...more].filter((text) => text.trim() !== '');
 }
 
 /** Whether a pin says nothing yet, and leads nowhere. */
 export const isBlank = (pin: Pin): boolean =>
-  writtenIn(pin).length === 0 && !Object.entries(detailsOf(pin, pin.kind)).some(([field, value]) => LINKS.has(field) && value !== '');
+  writtenIn(pin).length === 0 && joinOf(pin) === '' && !Object.entries(detailsOf(pin, pin.kind)).some(([field, value]) => LINKS.has(field) && value !== '');

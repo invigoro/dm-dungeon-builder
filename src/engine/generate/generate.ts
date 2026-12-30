@@ -6,6 +6,8 @@
  * room can be reached from the way in, unless the game master has walled one in, or put lava round it.
  */
 import { cellsOf, SOLID, withRooms, type Level } from '../dungeon';
+import { isWalkable, stepsFrom } from '../paths';
+import { joinOf } from '../pins';
 import { gridOf } from '../topology/grid';
 import { mulberry32 } from '../../kit/rng';
 import { caverns } from './caverns';
@@ -32,13 +34,25 @@ export interface Making {
   /** Changes to the preset's own settings. */
   settings?: Partial<Settings>;
   seed: number;
+  /** For a level that's entered by stairs, rather than from outside: how far each cell is from where they'd best come out. */
+  arrive?: (cell: number) => number;
 }
+
+/** How far each cell is from one of them. */
+const farFrom = (level: Level, cell: number) => {
+  const { centre } = gridOf(level);
+  const { x, y } = centre(cell);
+  return (other: number) => Math.hypot(centre(other).x - x, centre(other).y - y);
+};
 
 /**
  * A level made again, all but what's locked; or only an area of it. The same level if everything's
  * locked, as there's nothing to do.
+ *
+ * A way to another level is never lost, even where it isn't locked, as the other level still has its
+ * other end. It's put as near where it was as there's somewhere to stand.
  */
-export function generate(level: Level, { preset, settings = {}, seed }: Making, area?: readonly number[]): Level {
+export function generate(level: Level, { preset, settings = {}, seed, arrive }: Making, area?: readonly number[]): Level {
   const work = workOn(level, settingsOf(preset, settings), mulberry32(seed), { area: area && wholeRooms(level, area), blank: true, built: BUILT.has(preset.layout) });
   if (work.cells.length === 0) return level;
   const twisty = hills(work.grid, work.random, 1);
@@ -49,12 +63,30 @@ export function generate(level: Level, { preset, settings = {}, seed }: Making, 
     makeRoom(work, flood(work.grid, first, (cell) => work.free[cell] === 1 && work.ground[cell] !== SOLID, 40));
   }
   joinUp(work, twisty, work.settings.passage);
-  makeWayIn(work, preset.wayIn, preset.gate, twisty);
+  const moving = level.pins.filter((pin) => work.free[pin.cell] && joinOf(pin) !== '');
+  const entrance = level.pins.find((pin) => pin.cell === level.wayIn && joinOf(pin) !== '');
+  makeWayIn(work, arrive ?? (entrance ? farFrom(level, entrance.cell) : preset.wayIn), preset.gate, twisty);
   furnish(work, preset, twisty);
+
+  // Where a pin was may be solid rock by now. Pins lock their cells, so these are ones that have been let go.
+  const pins = level.pins.filter((pin) => !work.free[pin.cell]);
+  if (moving.length > 0) {
+    const steps = stepsFrom(work, work.wayIn);
+    const spots = new Set([...steps.keys()].filter((cell) => steps[cell] >= 0 && isWalkable(work.ground[cell]) && cell !== work.wayIn));
+    for (const { cell } of pins) spots.delete(cell);
+    for (const pin of moving) {
+      const far = farFrom(level, pin.cell);
+      const onWayIn = pin === entrance && !pins.some((other) => other.cell === work.wayIn);
+      const cell = onWayIn ? work.wayIn : [...spots].reduce((best, each) => (best < 0 || far(each) < far(best) ? each : best), -1);
+      if (cell < 0) continue;
+      spots.delete(cell);
+      pins.push({ ...pin, cell });
+    }
+  }
   return finished(level, work, {
-    rooms: listRooms(work, preset.purposes),
-    // Where a pin was may be solid rock by now. Pins lock their cells, so these are ones that have been let go.
-    pins: level.pins.filter((pin) => !work.free[pin.cell]),
+    // A cave under a cellar has no cave mouth.
+    rooms: listRooms(work, preset.wayIn === 'edge' && (arrive || entrance) ? preset.purposes.filter(({ place }) => place !== 'first') : preset.purposes),
+    pins: level.pins.flatMap((pin) => pins.find(({ id }) => id === pin.id) ?? []),
     recipe: area ? level.recipe : { preset: preset.id, settings },
   });
 }
@@ -76,7 +108,10 @@ export function rerollRoom(level: Level, making: Making, id: number): Level {
 /** Only the doors and the ground changed, or only what the rooms are for. */
 export function rerollOnly(level: Level, { preset, settings = {}, seed }: Making, what: 'doors' | 'names'): Level {
   const work = workOn(level, settingsOf(preset, settings), mulberry32(seed), { blank: false, built: BUILT.has(preset.layout) });
-  if (what === 'names') return { ...level, rooms: renameRooms(work, preset.purposes) };
+  if (what === 'names') {
+    const byStairs = preset.wayIn === 'edge' && level.pins.some((pin) => pin.cell === level.wayIn && joinOf(pin) !== '');
+    return { ...level, rooms: renameRooms(work, byStairs ? preset.purposes.filter(({ place }) => place !== 'first') : preset.purposes) };
+  }
   furnish(work, preset, hills(work.grid, work.random, 1));
   return finished(level, work, {});
 }

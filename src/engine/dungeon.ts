@@ -72,6 +72,7 @@ export interface Dungeon {
   id: string;
   title: string;
   rules: Rules;
+  /** From the top down. */
   levels: readonly Level[];
 }
 
@@ -118,6 +119,14 @@ export function newLevel(kind: GridKind, width: number, height: number, name = '
 
 export function newDungeon({ title = '', kind = 'square', width = SIZES[0].size, height = width }: { title?: string; kind?: GridKind; width?: number; height?: number } = {}): Dungeon {
   return { id: newId(), title, rules: 'dnd-2014', levels: [newLevel(kind, width, height)] };
+}
+
+export const levelOf = ({ levels }: Pick<Dungeon, 'levels'>, id: string): Level | null => levels.find((level) => level.id === id) ?? null;
+
+/** What a level's called: its name, or "Level 2". */
+export function levelName({ levels }: Pick<Dungeon, 'levels'>, id: string): string {
+  const at = levels.findIndex((level) => level.id === id);
+  return levels[at]?.name.trim() || `Level ${at + 1}`;
 }
 
 /** The room with an id, and its number on the map. */

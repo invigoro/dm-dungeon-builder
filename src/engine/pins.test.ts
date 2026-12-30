@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { edgeCode, groundCode, newLevel, type Level } from './dungeon';
 import { addPin, addRoom, drawBlock, movePin, newPinId, paint, removePin, resize, setEdges, setWayIn, toggleOpens, writeDetails, writePin, writeRoom } from './edit';
-import { checkLevel } from './check';
+import { checkDungeon } from './check';
 import { find } from './find';
 import { generate, rerollOnly } from './generate/generate';
 import { BLANK, isBlank, MOST_PINS, PIN_KINDS, pinAt, pinOf, pinsIn, pinTitle, writtenIn } from './pins';
@@ -20,6 +20,7 @@ function threeRooms(kind: GridKind) {
   level = setWayIn(setEdges(level, doors, 'locked-door'), cells[0][0]);
   return { grid, level, cells, doors };
 }
+const checkLevel = (level: Level) => checkDungeon({ levels: [level] });
 const says = (level: Level) => checkLevel(level).map((finding) => finding.says);
 
 describe.each(GRID_KINDS)('pins on %s cells', (kind) => {
@@ -114,7 +115,7 @@ describe.each(GRID_KINDS)('pins on %s cells', (kind) => {
 
     it('finds rooms and pins that can’t be reached, once for each room', () => {
       const cut = writePin(addPin(setEdges(level, [doors[1]], 'wall'), third[1], 'note'), 1, { title: 'Bones' });
-      expect(checkLevel(cut)).toEqual([{ says: '3. Unnamed room can’t be reached.', about: { what: 'room', id: 3 } }]);
+      expect(checkLevel(cut)).toEqual([{ level: cut.id, says: '3. Unnamed room can’t be reached.', about: { what: 'room', id: 3 } }]);
       expect(says(setWayIn(level, -1))).toEqual([expect.stringContaining('no way in')]);
     });
 
@@ -175,7 +176,7 @@ describe('what pins say', () => {
     expect(more('encounter', { creatures: [{ count: '3', name: 'wolves' }, { count: '', name: 'their huntsman' }, { count: ' ', name: '' }] })).toBe('3 wolves, their huntsman');
     expect(more('inscription', { words: 'Speak,\nfriend' })).toBe('“Speak, friend”');
     expect(more('inscription', { words: 'x'.repeat(200) })).toHaveLength(60);
-    expect(more('way', { leadsTo: 'the cellars' })).toBe('To the cellars');
+    expect(more('way', { leadsTo: 'the cellars' })).toBe('Stairs to the cellars');
     expect(PIN_KINDS.map((kind) => pinTitle(pin(kind)))).toEqual(expect.arrayContaining(['Unnamed encounter', 'Unnamed stairs', 'Unnamed note']));
   });
 

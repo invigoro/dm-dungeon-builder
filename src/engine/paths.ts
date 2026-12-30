@@ -32,18 +32,17 @@ export function areaRound(level: Level, cell: number): number[] {
 type Ways = Pick<Level, 'kind' | 'width' | 'height' | 'ground' | 'edges'>;
 
 /**
- * How many steps it is on foot to each cell from another, or -1 to those that can't be reached. Water
+ * How many steps it is on foot to each cell from another, or from the nearest of several, or -1 to those that can't be reached. Water
  * too deep, lava and chasms can be reached, by standing at their edge, but not crossed. Any `shut` edges
  * can't be got through either.
  */
-export function stepsFrom(level: Ways, from: number, secrets = true, shut?: ReadonlySet<number>): Int32Array {
+export function stepsFrom(level: Ways, from: number | readonly number[], secrets = true, shut?: ReadonlySet<number>): Int32Array {
   const grid = gridOf(level);
   const steps = new Int32Array(grid.cells).fill(-1);
-  if (from < 0) return steps;
-  steps[from] = 0;
-  const line = [from];
+  const line = [from].flat().filter((cell) => cell >= 0);
+  for (const cell of line) steps[cell] = 0;
   for (const at of line) {
-    if (at !== from && !isWalkable(level.ground[at])) continue;
+    if (steps[at] > 0 && !isWalkable(level.ground[at])) continue;
     for (let side = 0; side < grid.sides; side++) {
       const next = grid.across(at, side);
       if (next < 0 || steps[next] >= 0 || level.ground[next] === SOLID) continue;
@@ -60,10 +59,10 @@ export function stepsFrom(level: Ways, from: number, secrets = true, shut?: Read
 /** How a room's reached from the way in: openly, only by a secret door, or not at all. */
 export type Reach = 'open' | 'secret' | 'none';
 
-/** How each room on the map is reached from the way in, or null if the level hasn't got one. */
-export function reachOf(level: Level): ReadonlyMap<number, Reach> | null {
-  if (level.wayIn < 0) return null;
-  const [any, open] = [stepsFrom(level, level.wayIn), stepsFrom(level, level.wayIn, false)];
+/** How each room on the map is reached from the way in, or from other cells, or null if there are none to start from. */
+export function reachOf(level: Level, from: readonly number[] = level.wayIn < 0 ? [] : [level.wayIn]): ReadonlyMap<number, Reach> | null {
+  if (from.length === 0) return null;
+  const [any, open] = [stepsFrom(level, from), stepsFrom(level, from, false)];
   const reach = new Map<number, Reach>();
   level.roomAt.forEach((room, cell) => {
     if (room === 0 || reach.get(room) === 'open') return;

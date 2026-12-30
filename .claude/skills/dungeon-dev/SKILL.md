@@ -74,6 +74,9 @@ docs/PLAN.md has the full layout, and marks what exists. The rules behind it:
   does as it's dragged is a stroke (`engine/stroke.ts`), and a whole stroke is one step to undo.
 - **The map is a handful of SVG paths,** made again only when what they show changes. Never draw a cell
   at a time in React. After changing how it's drawn, time a full 100 by 100 level again.
+- **Two ends of a way** between levels share an id (`more.way.join`), and neither says where the other
+  is. Find the other end with `engine/ways.ts`, and take both off together with `takePin`. Anything about
+  what can be reached goes through `engine/explore.ts`, as it may be by way of another level.
 - **A dungeon stores its cells,** not a seed and changes. Improving a generator must never alter a
   dungeon that's already made.
 

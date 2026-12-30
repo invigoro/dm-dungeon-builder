@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { DOORS, edgeCode, roomOf, type Level } from '../../engine/dungeon';
 import { detailsOf, HARDNESS, KIND_NAMES, longest, PIN_KINDS, ROWS, type Details, type Pin, type PinKind } from '../../engine/pins';
 import { roomSize } from '../../engine/rooms';
@@ -32,6 +32,8 @@ interface PinPanelProps {
   isNew: boolean;
   /** The material inscriptions in this kind of place usually have. */
   material: string;
+  /** For stairs and the like: where they lead. */
+  way: ReactNode;
   /** Whether the doors it opens are being chosen on the map. */
   choosingDoors: boolean;
   onWrite(change: Common, field: string): void;
@@ -45,7 +47,7 @@ interface PinPanelProps {
 }
 
 /** The selected pin: what it is, and everything about it. */
-export function PinPanel({ level, pin, isNew, material, choosingDoors, onWrite, onDetails, onChooseDoors, onRoom, onFind, onCopy, onRemove, onClose }: PinPanelProps) {
+export function PinPanel({ level, pin, isNew, material, way, choosingDoors, onWrite, onDetails, onChooseDoors, onRoom, onFind, onCopy, onRemove, onClose }: PinPanelProps) {
   const id = useId();
   const [picking, setPicking] = useState(false);
   const title = useRef<HTMLInputElement>(null);
@@ -58,7 +60,7 @@ export function PinPanel({ level, pin, isNew, material, choosingDoors, onWrite, 
     <section className="side-panel" aria-label={`${KIND_NAMES[pin.kind]} pin`}>
       <div className="row">
         <button type="button" className="badge-button" aria-label="Change its picture" title="Change its picture" aria-expanded={picking} onClick={() => setPicking(!picking)}>
-          <Badge kind={pin.kind} icon={pin.icon} />
+          <Badge of={pin} />
         </button>
         <select aria-label="Kind of pin" value={pin.kind} onChange={(event) => onWrite({ kind: event.target.value as PinKind }, 'kind')}>
           {PIN_KINDS.map((kind) => (
@@ -88,7 +90,7 @@ export function PinPanel({ level, pin, isNew, material, choosingDoors, onWrite, 
         <label htmlFor={`${id}-title`}>Title</label>
         <input id={`${id}-title`} ref={title} value={pin.title} maxLength={longest('title')} placeholder={TITLES[pin.kind]} onChange={(event) => onWrite({ title: event.target.value }, 'title')} />
       </div>
-      <KindParts level={level} pin={pin} material={material} onWrite={onWrite} onDetails={onDetails} />
+      {pin.kind === 'way' ? way : <KindParts level={level} pin={pin} material={material} onWrite={onWrite} onDetails={onDetails} />}
       <Words label="Read aloud" value={pin.readAloud} field="readAloud" rows={3} placeholder="What the players see, hear and smell" onChange={(readAloud) => onWrite({ readAloud }, 'readAloud')} />
       <Words label="Notes" value={pin.notes} field="notes" rows={4} placeholder="What only you know" onChange={(notes) => onWrite({ notes }, 'notes')} />
       {hasDoors && (
@@ -233,15 +235,6 @@ function KindParts({ level, pin, material, onWrite, onDetails }: Pick<PinPanelPr
       );
     case 'inscription':
       return <InscriptionPart details={detailsOf(pin, 'inscription')} usual={material} onWrite={(change, field) => onDetails('inscription', change, field)} />;
-    case 'way': {
-      const { leadsTo } = detailsOf(pin, 'way');
-      return (
-        <div className="field">
-          <label htmlFor={`${id}-to`}>Leads to</label>
-          <input id={`${id}-to`} value={leadsTo} maxLength={longest('leadsTo')} placeholder="the cellars" onChange={(event) => onDetails('way', { leadsTo: event.target.value }, 'leadsTo')} />
-        </div>
-      );
-    }
     default:
       return null;
   }

@@ -127,10 +127,16 @@ export function createGrid(kind: GridKind, width: number, height: number): Grid 
   };
 }
 
-let last: Grid | null = null;
+/** The grids asked for lately, the last one first. */
+const recent: Grid[] = [];
+const MOST_KEPT = 12;
 
-/** The grid of something with a kind and a size. The last one asked for is kept, as it's nearly always the same. */
+/** The grid of something with a kind and a size. A few are kept, as it's nearly always the same one, or that of another level. */
 export function gridOf({ kind, width, height }: { kind: GridKind; width: number; height: number }): Grid {
-  if (!last || last.kind !== kind || last.width !== width || last.height !== height) last = createGrid(kind, width, height);
-  return last;
+  const at = recent.findIndex((grid) => grid.kind === kind && grid.width === width && grid.height === height);
+  if (at === 0) return recent[0];
+  const [grid] = at > 0 ? recent.splice(at, 1) : [createGrid(kind, width, height)];
+  recent.unshift(grid);
+  if (recent.length > MOST_KEPT) recent.pop();
+  return grid;
 }

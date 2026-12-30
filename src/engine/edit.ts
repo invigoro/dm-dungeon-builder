@@ -10,7 +10,7 @@
  * works round it.
  */
 import { cellsOf, edgeCode, EDGES, groundCode, isDoor, isWritten, LARGEST, MOST_ROOMS, NONE, SMALLEST, SOLID, type Dungeon, type Edge, type Ground, type Level, type Room } from './dungeon';
-import { detailsOf, MOST_DOORS, MOST_PINS, pinAt, pinOf, type Details, type Pin, type PinKind } from './pins';
+import { detailsOf, joinOf, MOST_DOORS, MOST_PINS, pinAt, pinOf, type Details, type Pin, type PinKind } from './pins';
 import { gridOf } from './topology/grid';
 
 const WALL = edgeCode('wall');
@@ -253,9 +253,10 @@ export function newPinId(level: Level): number {
 /** Puts a pin in a cell that hasn't one: a new one, or a copy of another. Its id is `newPinId`’s. */
 export function addPin(level: Level, cell: number, from: PinKind | Pin): Level {
   if (cell < 0 || cell >= level.ground.length || pinAt(level, cell) || level.pins.length >= MOST_PINS) return level;
-  const made = typeof from === 'string' ? { kind: from, icon: '', title: '', readAloud: '', notes: '', more: {} } : from;
-  // A copy doesn't open what the first one does, as there's seldom a second key.
-  return byHand(level, { ...level, pins: [...level.pins, { ...made, id: newPinId(level), cell, opens: [] }] }, [cell]);
+  const made: Omit<Pin, 'id' | 'cell' | 'opens'> = typeof from === 'string' ? { kind: from, icon: '', title: '', readAloud: '', notes: '', more: {} } : from;
+  // A copy doesn't open what the first one does, as there's seldom a second key, nor lead where it leads.
+  const more = made.more.way ? { ...made.more, way: { ...made.more.way, join: '' } } : made.more;
+  return byHand(level, { ...level, pins: [...level.pins, { ...made, id: newPinId(level), cell, more, opens: [] }] }, [cell]);
 }
 
 /** Changes one pin. */
@@ -278,9 +279,13 @@ export const writeDetails = <K extends PinKind>(level: Level, id: number, kind: 
     return changes(details, change) ? { ...pin, more: { ...pin.more, [kind]: { ...details, ...change } } } : pin;
   });
 
-/** Moves a pin to a cell that hasn't one. */
-export const movePin = (level: Level, id: number, cell: number): Level =>
-  cell < 0 || cell >= level.ground.length || pinAt(level, cell) ? level : withPin(level, id, (pin) => ({ ...pin, cell }));
+/** Moves a pin to a cell that hasn't one. When it's the stairs the level's entered by, the way in goes with them. */
+export function movePin(level: Level, id: number, cell: number): Level {
+  if (cell < 0 || cell >= level.ground.length || pinAt(level, cell)) return level;
+  const pin = pinOf(level, id);
+  const moved = withPin(level, id, (pin) => ({ ...pin, cell }));
+  return pin && pin.cell === level.wayIn && joinOf(pin) !== '' ? setWayIn(moved, cell) : moved;
+}
 
 export function removePin(level: Level, id: number): Level {
   const pins = level.pins.filter((pin) => pin.id !== id);
