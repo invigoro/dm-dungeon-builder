@@ -1,9 +1,9 @@
-import { useId } from 'react';
 import type { Level } from '../../engine/dungeon';
 import { keptIn } from '../../engine/generate/generate';
 import { knobOf, KNOB_NAMES, settingsOf, type KnobName, type Preset, type Settings } from '../../engine/generate/settings';
 import { gridOf } from '../../engine/topology/grid';
 import { PRESETS } from '../../presets';
+import { Slider } from '../Slider';
 
 /** What the next reroll makes: a preset, with whatever's been changed about it. */
 export interface Recipe {
@@ -29,7 +29,7 @@ export function GeneratePanel({ level, recipe, onChange, onGenerate, onRerollOnl
   const cells = (count: number) => `${count} ${kept.rooms > 0 ? 'other ' : ''}${cell === 'hex' ? (count === 1 ? 'hex' : 'hexes') : count === 1 ? 'square' : 'squares'}`;
   const knobs = KNOB_NAMES.filter((name) => knobOf(name).layouts.includes(preset.layout));
   const knob = (name: KnobName) => (
-    <Slider key={name} name={name} value={now[name]} onChange={(value) => onChange({ preset, settings: { ...settings, [name]: value } })} />
+    <Slider key={name} {...knobOf(name)} value={now[name]} onChange={(value) => onChange({ preset, settings: { ...settings, [name]: value } })} />
   );
   return (
     <section className="side-panel" aria-label="Generate">
@@ -87,18 +87,5 @@ export function GeneratePanel({ level, recipe, onChange, onGenerate, onRerollOnl
         </div>
       </details>
     </section>
-  );
-}
-
-/** One setting. Those from 0 to 100 say what their ends mean, and the rest show their number. */
-function Slider({ name, value, onChange }: { name: KnobName; value: number; onChange(value: number): void }) {
-  const id = useId();
-  const { name: label, low, high, min, max } = knobOf(name);
-  return (
-    <div className="slider">
-      <label htmlFor={id}>{label}</label>
-      <input id={id} type="range" min={min} max={max} value={value} onChange={(event) => onChange(Number(event.target.value))} />
-      <span className="hint">{low ? `${low} to ${high}` : value}</span>
-    </div>
   );
 }

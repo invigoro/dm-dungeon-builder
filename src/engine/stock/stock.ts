@@ -196,14 +196,17 @@ function farness(level: Level) {
 }
 
 /**
- * A level filled with things to find, or only some of its rooms. Rooms with something of the game master's
- * own in them are left at that, though anything that was made up beside it is made up again.
+ * A level filled with things to find, or only some of its rooms, by their ids, with 0 for its passages.
+ * Rooms with something of the game master's own in them are left at that, though anything that was made up
+ * beside it is made up again.
  */
 export function fill(level: Level, stocking: Stocking, only?: ReadonlySet<number>): Level {
   const inScope = (cell: number) => !only || only.has(level.roomAt[cell]);
   const going = level.pins.filter((pin) => isLoose(pin) && canMakeUp(pin.kind) && inScope(pin.cell));
   const kept = level.pins.filter((pin) => !going.includes(pin));
   const filling = begin({ ...level, pins: kept }, stocking);
+  // Asking for one room again is asking for something else in it.
+  if (only) for (const { title } of going) if (title.trim() !== '') use(filling, title);
   const { random, settings } = filling;
   const grid = gridOf(level);
   const places = placesOf(level);
@@ -229,9 +232,6 @@ export function fill(level: Level, stocking: Stocking, only?: ReadonlySet<number
     taken.add(cell);
     return true;
   };
-
-  // What shares a room with the game master's own is made up again where it was.
-  for (const { kind, cell } of going) if (mine.has(level.roomAt[cell])) put(kind as MadeUp, cell);
 
   const rooms = order.filter(({ id }) => !mine.has(id) && (!only || only.has(id)));
   const middles = roomPlaces({ ...level, pins });
@@ -267,6 +267,9 @@ export function fill(level: Level, stocking: Stocking, only?: ReadonlySet<number
     }
     return best;
   }
+  // What shares a room with the game master's own is made up again where it was, if there's still somewhere to stand.
+  for (const { kind, cell } of going) if (mine.has(level.roomAt[cell])) put(kind as MadeUp, standable(cell) ? cell : cellFor(level.roomAt[cell], kind as MadeUp));
+
   const fits = (room: number) => has.get(room)!.size < space.get(room)!;
   function add(kind: MadeUp, room: number, hard?: Hardness) {
     if (fits(room) && put(kind, cellFor(room, kind), hard)) has.get(room)!.add(kind);
@@ -294,8 +297,8 @@ export function fill(level: Level, stocking: Stocking, only?: ReadonlySet<number
   const usual = (setting: number, share: number) => about((rest * share * setting) / 50, random);
   share('encounter', usual(encounters, 0.42), ({ id }) => (id === last ? 0 : id === first ? 0.1 : hidden.has(id) ? 0.3 : 1));
   share('challenge', usual(others, 0.12), ({ id }) => (id === last ? 0 : (has.get(id)!.size === 0 ? 2 : 0.5) * (['water', 'chasm', 'lava', 'rubble', 'undergrowth'] as const).reduce((sum, ground) => sum + (hasGround(spotAt(places.get(id)!.cells[0]), ground) ? 4 : 0), 1)));
-  const passages = only ? [] : passageCells(level, (cell) => standable(cell) && (!known || steps[cell] > 2));
-  const inPassages = passages.length < 8 ? 0 : about((rest * 0.06 * traps) / 50, random);
+  const passages = only && !only.has(0) ? [] : passageCells(level, (cell) => standable(cell) && (!known || steps[cell] > 2));
+  const inPassages = passages.length < 8 ? 0 : about((order.length * 0.06 * traps) / 50, random);
   for (const cell of shuffled(passages, random).slice(0, inPassages)) put('trap', cell);
   share('trap', usual(traps, 0.14), ({ id }) => (id === first ? 0.2 : has.get(id)!.has('encounter') ? 0.5 : 1));
   share('loot', usual(treasure, 0.32), ({ id }) => (id === last || id === first ? 0.2 : (hidden.has(id) ? 9 : 1) * (1 + has.get(id)!.size)));
@@ -303,8 +306,30 @@ export function fill(level: Level, stocking: Stocking, only?: ReadonlySet<number
   share('inscription', usual(others, 0.08), ({ id }) => (id === first ? 3 : 1));
   share('feature', usual(others, 0.42), ({ id }) => (has.get(id)!.size === 0 ? 4 : 1));
 
+  // One that's asked for by itself always has something in it.
+  if (only?.size === 1 && rooms.length === 1 && has.get(rooms[0].id)!.size === 0) {
+    const kind = pick(['encounter', 'trap', 'loot', 'feature'] as const, random, (each) => ({ encounter: encounters, trap: traps, loot: treasure, feature: others })[each]);
+    if (kind) add(kind, rooms[0].id);
+  }
+
   const byId = [...pins].sort((one, other) => one.id - other.id);
-  return { ...level, pins: byId, stock: { preset: stocking.preset, settings: stocking.settings } };
+  // Filling one room says nothing about the rest.
+  return { ...level, pins: byId, stock: only ? level.stock : { preset: stocking.preset, settings: stocking.settings } };
+}
+
+/**
+ * A level that's been rerolled, filled again where it needs to be: its new rooms, its passages if what was
+ * in them has gone, and any room where something that was made up is under water now, say, or out of reach.
+ */
+export function refill(before: Level, after: Level, stocking: Stocking): Level {
+  const [old, left] = [new Set(before.rooms), new Set(after.pins.map(({ id }) => id))];
+  const fresh = after.rooms.filter((room) => !old.has(room));
+  if (fresh.length === after.rooms.length) return fill(after, stocking);
+  const { steps, known } = farness(after);
+  const stranded = after.pins.filter((pin) => isLoose(pin) && (!isWalkable(after.ground[pin.cell]) || (known && steps[pin.cell] < 0)));
+  const lost = before.pins.some((pin) => isLoose(pin) && before.roomAt[pin.cell] === 0 && !left.has(pin.id));
+  const only = new Set([...fresh.map(({ id }) => id), ...stranded.map(({ cell }) => after.roomAt[cell]), ...(lost ? [0] : [])]);
+  return only.size > 0 ? fill(after, stocking, only) : after;
 }
 
 /** The cells of passages that a trap could be in: nowhere beside a door, or where another way joins. */

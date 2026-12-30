@@ -2,13 +2,16 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { IDBFactory } from 'fake-indexeddb';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { checkDungeon } from '../engine/check';
 import { newDungeon, type Dungeon } from '../engine/dungeon';
 import { wrongWith } from '../engine/generate/check';
-import { entries, exportFile, keep } from '../kit/library';
+import { entries, exportFile, keep, readExport, tableShelf } from '../kit/library';
 import { SITE_NAME } from '../kit/site';
+import * as rules from '../rules';
 import { fakeIconFetch } from '../test/icons';
 import { entryOf } from './editor/saver';
 import { Home } from './Home';
+import { forgetTables } from './tables';
 
 const mill = newDungeon({ title: 'The drowned mill', width: 10 });
 const barrow = newDungeon({ title: '', kind: 'hex', width: 10 });
@@ -19,7 +22,10 @@ beforeEach(() => {
 });
 afterEach(() => {
   cleanup();
+  vi.restoreAllMocks();
   vi.unstubAllGlobals();
+  localStorage.clear();
+  forgetTables();
 });
 
 function open() {
@@ -45,12 +51,51 @@ describe('Home', () => {
 });
 
 describe('a new dungeon', () => {
-  it('is generated in one click', () => {
+  /** What's been started, once it's ready. */
+  const started = async (onStart: ReturnType<typeof open>) => {
+    await waitFor(() => expect(onStart).toHaveBeenCalled());
+    return onStart.mock.calls[0][0];
+  };
+
+  it('is generated and filled in one click', async () => {
     const onStart = open();
     fireEvent.click(screen.getByRole('button', { name: 'Generate' }));
-    const [level] = onStart.mock.calls[0][0].levels;
+    const dungeon = await started(onStart);
+    const [level] = dungeon.levels;
     expect(level.recipe).toEqual({ preset: 'dungeon', settings: {} });
     expect(wrongWith(level)).toEqual([]);
+    expect(level.stock).toEqual({ preset: 'dungeon', settings: {} });
+    expect(new Set(level.pins.map(({ kind }) => kind))).toContain('encounter');
+    expect(checkDungeon(dungeon)).toEqual([]);
+  });
+
+  it('is filled for the party, which is remembered, and can be left empty', async () => {
+    const onStart = open();
+    fireEvent.change(screen.getByLabelText('How many characters'), { target: { value: '6' } });
+    fireEvent.change(screen.getByLabelText('Their level'), { target: { value: '9' } });
+    fireEvent.click(screen.getByRole('checkbox', { name: /Fill it/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Generate' }));
+    expect(await started(onStart)).toMatchObject({ party: { size: 6, level: 9 }, levels: [{ pins: [], stock: null }] });
+    cleanup();
+    open();
+    expect(screen.getByLabelText('Their level')).toHaveValue('9');
+  });
+
+  it('has the game master’s own loot in it', async () => {
+    const table = { id: 'mine', name: 'Mine', mixed: true, rows: [{ weight: '', name: 'A tooth of my own', worth: '3 gp' }] };
+    await tableShelf.keep({ id: 'mine', title: 'Mine', saved: 1, data: table }, null);
+    const onStart = open();
+    await screen.findByRole('button', { name: /^Mine/ });
+    fireEvent.change(screen.getByLabelText('Size'), { target: { value: '80' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Generate' }));
+    expect(JSON.stringify((await started(onStart)).levels[0].pins)).toContain('A tooth of my own');
+  });
+
+  it('is still generated when the rules can’t be fetched', async () => {
+    vi.spyOn(rules, 'supplies').mockRejectedValue(new Error('offline'));
+    const onStart = open();
+    fireEvent.click(screen.getByRole('button', { name: 'Generate' }));
+    expect(await started(onStart)).toMatchObject({ levels: [{ recipe: { preset: 'dungeon' }, pins: [], stock: null }] });
   });
 
   it('can be another kind of place, with its pictures’ makers named', async () => {
@@ -59,7 +104,7 @@ describe('a new dungeon', () => {
     fireEvent.click(screen.getByRole('radio', { name: /Cave/ }));
     fireEvent.click(screen.getByRole('radio', { name: /Hexes/ }));
     fireEvent.click(screen.getByRole('button', { name: 'Generate' }));
-    expect(onStart.mock.calls[0][0].levels[0]).toMatchObject({ kind: 'hex', recipe: { preset: 'cave' } });
+    expect((await started(onStart)).levels[0]).toMatchObject({ kind: 'hex', recipe: { preset: 'cave' }, stock: { preset: 'cave' } });
   });
 
   it('can start empty, with a title, a grid and a size', () => {
@@ -74,7 +119,7 @@ describe('a new dungeon', () => {
     expect(dungeon.levels[0]).toMatchObject({ kind: 'hex', width: 50, height: 50, recipe: null, rooms: [] });
   });
 
-  it('can be a size of its own, within limits', () => {
+  it('can be a size of its own, within limits', async () => {
     const onStart = open();
     fireEvent.change(screen.getByLabelText('Size'), { target: { value: '0' } });
     fireEvent.change(screen.getByLabelText('Width'), { target: { value: '101' } });
@@ -82,7 +127,7 @@ describe('a new dungeon', () => {
     expect(screen.getByText(/from 5 to 100 squares each way/)).toBeInTheDocument();
     fireEvent.change(screen.getByLabelText('Width'), { target: { value: '60' } });
     fireEvent.click(screen.getByRole('button', { name: 'Generate' }));
-    expect(onStart.mock.calls[0][0].levels[0]).toMatchObject({ kind: 'square', width: 60, height: 25 });
+    expect((await started(onStart)).levels[0]).toMatchObject({ kind: 'square', width: 60, height: 25 });
   });
 });
 
@@ -119,6 +164,19 @@ describe('the dungeons kept here', () => {
     pick('{"puzzles":[]}');
     expect(await screen.findByText('That file doesn’t hold any dungeons from this site.')).toBeInTheDocument();
     expect(await entries()).toHaveLength(2);
+  });
+
+  it('go to a file and come from one with the loot tables', async () => {
+    const table = { id: 'gems', name: 'Gems', mixed: false, rows: [{ weight: '', name: 'Ruby', worth: '50 gp' }] };
+    const files: string[] = [];
+    vi.stubGlobal('URL', Object.assign(URL, { createObjectURL: (blob: Blob) => (void blob.text().then((text) => files.push(text)), 'blob:'), revokeObjectURL: () => {} }));
+    open();
+    fireEvent.change(screen.getByLabelText('Import from a file'), { target: { files: [new File([exportFile([entryOf(mill, 1)], [{ id: 'gems', title: 'Gems', saved: 2, data: table }, { id: 'odd', title: 'Odd', saved: 2, data: 7 }])], 'dungeons.json')] } });
+    expect(await screen.findByText('Added 1 dungeon and 1 loot table.')).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: /^Gems/ })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /Export them all/ }));
+    await waitFor(() => expect(files).toHaveLength(1));
+    expect(readExport(files[0])).toMatchObject({ dungeons: [{ id: mill.id }], tables: [{ id: 'gems', data: table }] });
   });
 
   it('says so when the browser won’t keep anything', async () => {

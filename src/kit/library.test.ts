@@ -1,6 +1,6 @@
 import { IDBFactory } from 'fake-indexeddb';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { addAll, entries, entry, exportFile, forget, keep, readExport, type Entry } from './library';
+import { addAll, entries, entry, exportFile, forget, keep, readExport, tableShelf, type Entry } from './library';
 
 beforeEach(() => {
   vi.stubGlobal('indexedDB', new IDBFactory());
@@ -46,6 +46,15 @@ describe('the library', () => {
     expect((await entry('mill'))?.data).toBe('here');
   });
 
+  it('keeps loot tables apart from dungeons', async () => {
+    await keep(mill(1), null);
+    await tableShelf.keep(oldKeep(2), null);
+    expect((await entries()).map(({ id }) => id)).toEqual(['mill']);
+    expect((await tableShelf.entries()).map(({ id }) => id)).toEqual(['keep']);
+    await tableShelf.forget('mill');
+    expect(await entry('mill')).not.toBeNull();
+  });
+
   it('says so when the browser won’t store anything', async () => {
     vi.stubGlobal('indexedDB', {
       open() {
@@ -59,12 +68,15 @@ describe('the library', () => {
 
 describe('files', () => {
   it('hold what was exported', () => {
-    expect(readExport(exportFile([mill(1), oldKeep(2)]))).toEqual([mill(1), oldKeep(2)]);
+    expect(readExport(exportFile([mill(1), oldKeep(2)]))).toEqual({ dungeons: [mill(1), oldKeep(2)], tables: [] });
+    expect(readExport(exportFile([mill(1)], [oldKeep(2)]))).toEqual({ dungeons: [mill(1)], tables: [oldKeep(2)] });
+    // Nothing's said about tables when there are none.
+    expect(exportFile([mill(1)])).not.toContain('tables');
   });
 
   it('are turned away when they aren’t this site’s, and lose anything that isn’t an entry', () => {
     for (const text of ['', '{', 'null', '[]', '{"dungeons":[]}', '{"format":"dungeons","v":2,"dungeons":[]}']) expect(readExport(text)).toBeNull();
-    const mixed = JSON.stringify({ format: 'dungeons', v: 1, dungeons: [mill(1), null, { ...mill(1), id: '../x' }, { ...mill(1), saved: 'now' }, { id: 'a' }] });
-    expect(readExport(mixed)).toEqual([mill(1)]);
+    const mixed = JSON.stringify({ format: 'dungeons', v: 1, dungeons: [mill(1), null, { ...mill(1), id: '../x' }, { ...mill(1), saved: 'now' }, { id: 'a' }], tables: 'none' });
+    expect(readExport(mixed)).toEqual({ dungeons: [mill(1)], tables: [] });
   });
 });

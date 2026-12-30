@@ -1,12 +1,20 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { DOORS, edgeCode, roomOf, type Level } from '../../engine/dungeon';
-import { detailsOf, HARDNESS, KIND_NAMES, longest, PIN_KINDS, ROWS, type Details, type Pin, type PinKind } from '../../engine/pins';
+import { written } from '../../engine/loot/dice';
+import { worthOf } from '../../engine/loot/loot';
+import { canRoll, readLines, YOUR_ITEMS, type LootTable } from '../../engine/loot/tables';
+import { detailsOf, HARDNESS, isBlank, KIND_NAMES, longest, PIN_KINDS, ROWS, type Creature, type Details, type Item, type Pin, type PinKind } from '../../engine/pins';
 import { roomSize } from '../../engine/rooms';
+import type { Party, Ruleset } from '../../engine/rules';
+import { measure } from '../../engine/stock/encounters';
+import { canMakeUp } from '../../engine/stock/stock';
 import { PUZZLES, type PuzzleLink } from '../../sisters/daedalus';
 import { IconPicker } from '../IconPicker';
 import { roomTitle } from './panels';
 import { Badge } from './pinLooks';
-import { Rows } from './Rows';
+import { Rows } from '../Rows';
+import { isYours, keepItem, tableName } from '../tables';
+import { HARDNESS_NAMES } from './FillPanel';
 import { InscriptionPart, PuzzlePart } from './Sisters';
 
 /** What a pin of each kind might be called. */
@@ -25,6 +33,19 @@ const TITLES: Record<PinKind, string> = {
 
 type Common = Partial<Pick<Pin, 'kind' | 'icon' | 'title' | 'readAloud' | 'notes'>>;
 
+/** What it takes to make up what's in a pin. */
+export interface MakingUp {
+  rules: Ruleset;
+  party: Party;
+  /** The game master's loot tables. */
+  tables: readonly LootTable[];
+  onMakeUp(): void;
+  /** Keeps a pin that's been made up, or lets it go. */
+  onLock(locked: boolean): void;
+  onRerollItem(at: number): void;
+  onAnotherItem(): void;
+}
+
 interface PinPanelProps {
   level: Level;
   pin: Pin;
@@ -32,6 +53,8 @@ interface PinPanelProps {
   isNew: boolean;
   /** The material inscriptions in this kind of place usually have. */
   material: string;
+  /** Null until the rules are here. */
+  making: MakingUp | null;
   /** For stairs and the like: where they lead. */
   way: ReactNode;
   /** Whether the doors it opens are being chosen on the map. */
@@ -47,7 +70,7 @@ interface PinPanelProps {
 }
 
 /** The selected pin: what it is, and everything about it. */
-export function PinPanel({ level, pin, isNew, material, way, choosingDoors, onWrite, onDetails, onChooseDoors, onRoom, onFind, onCopy, onRemove, onClose }: PinPanelProps) {
+export function PinPanel({ level, pin, isNew, material, making, way, choosingDoors, onWrite, onDetails, onChooseDoors, onRoom, onFind, onCopy, onRemove, onClose }: PinPanelProps) {
   const id = useId();
   const [picking, setPicking] = useState(false);
   const title = useRef<HTMLInputElement>(null);
@@ -86,11 +109,25 @@ export function PinPanel({ level, pin, isNew, material, way, choosingDoors, onWr
           'Not in any room'
         )}
       </p>
+      {canMakeUp(pin.kind) && (
+        <div className="row">
+          {pin.made && (
+            <label className="check" title="Rerolling the level, or what’s in it, leaves this alone">
+              <input type="checkbox" checked={pin.locked === true} disabled={!making} onChange={(event) => making?.onLock(event.target.checked)} />
+              <span>Locked</span>
+            </label>
+          )}
+          <button type="button" disabled={!making || pin.locked} title={pin.locked ? 'Unlock it first' : pin.made || isBlank(pin) ? undefined : 'It takes the place of what’s written here. Undo brings that back'} onClick={making?.onMakeUp}>
+            🎲 {pin.made ? 'Reroll it' : isBlank(pin) ? 'Make one up' : 'Make up another'}
+          </button>
+          {pin.made && !pin.locked && <span className="hint">Changing it keeps it.</span>}
+        </div>
+      )}
       <div className="field">
         <label htmlFor={`${id}-title`}>Title</label>
         <input id={`${id}-title`} ref={title} value={pin.title} maxLength={longest('title')} placeholder={TITLES[pin.kind]} onChange={(event) => onWrite({ title: event.target.value }, 'title')} />
       </div>
-      {pin.kind === 'way' ? way : <KindParts level={level} pin={pin} material={material} onWrite={onWrite} onDetails={onDetails} />}
+      {pin.kind === 'way' ? way : <KindParts level={level} pin={pin} material={material} making={making} onWrite={onWrite} onDetails={onDetails} />}
       <Words label="Read aloud" value={pin.readAloud} field="readAloud" rows={3} placeholder="What the players see, hear and smell" onChange={(readAloud) => onWrite({ readAloud }, 'readAloud')} />
       <Words label="Notes" value={pin.notes} field="notes" rows={4} placeholder="What only you know" onChange={(notes) => onWrite({ notes }, 'notes')} />
       {hasDoors && (
@@ -137,39 +174,10 @@ function Words({ label, value, field, placeholder, rows = 2, onChange }: WordsPr
 }
 
 /** What only this kind of pin has. */
-function KindParts({ level, pin, material, onWrite, onDetails }: Pick<PinPanelProps, 'level' | 'pin' | 'material' | 'onWrite' | 'onDetails'>) {
-  const id = useId();
+function KindParts({ level, pin, material, making, onWrite, onDetails }: Pick<PinPanelProps, 'level' | 'pin' | 'material' | 'making' | 'onWrite' | 'onDetails'>) {
   switch (pin.kind) {
-    case 'encounter': {
-      const { creatures, hard, doing } = detailsOf(pin, 'encounter');
-      return (
-        <>
-          <Rows
-            each="Creature"
-            label="Creatures"
-            columns={[
-              { field: 'count', label: 'How many', placeholder: '2d4', short: true },
-              { field: 'name', label: 'Name', placeholder: 'wolves' },
-            ]}
-            rows={creatures}
-            blank={ROWS.creatures}
-            onChange={(creatures, field) => onDetails('encounter', { creatures }, `creatures ${field}`)}
-          />
-          <div className="row">
-            <label htmlFor={`${id}-hard`}>How hard</label>
-            <select id={`${id}-hard`} value={hard} onChange={(event) => onDetails('encounter', { hard: event.target.value }, 'hard')}>
-              <option value="">Not said</option>
-              {HARDNESS.map((each) => (
-                <option key={each} value={each}>
-                  {`${each[0].toUpperCase()}${each.slice(1)}`}
-                </option>
-              ))}
-            </select>
-          </div>
-          <Words label="What they’re doing" value={doing} field="doing" placeholder="Asleep, but the straw rustles" onChange={(doing) => onDetails('encounter', { doing }, 'doing')} />
-        </>
-      );
-    }
+    case 'encounter':
+      return <EncounterPart details={detailsOf(pin, 'encounter')} making={making} onWrite={(change, field) => onDetails('encounter', change, field)} />;
     case 'trap': {
       const { noticed, setOff, does, disarmed } = detailsOf(pin, 'trap');
       return (
@@ -200,25 +208,8 @@ function KindParts({ level, pin, material, onWrite, onDetails }: Pick<PinPanelPr
         </>
       );
     }
-    case 'loot': {
-      const { items, kept } = detailsOf(pin, 'loot');
-      return (
-        <>
-          <Rows
-            each="Item"
-            label="What’s in it"
-            columns={[
-              { field: 'name', label: 'Name', placeholder: 'A silver cup' },
-              { field: 'worth', label: 'Worth', placeholder: '25 gp', short: true },
-            ]}
-            rows={items}
-            blank={ROWS.items}
-            onChange={(items, field) => onDetails('loot', { items }, `items ${field}`)}
-          />
-          <Words label="What guards or hides it" value={kept} field="kept" placeholder="Under the third flagstone" onChange={(kept) => onDetails('loot', { kept }, 'kept')} />
-        </>
-      );
-    }
+    case 'loot':
+      return <LootPart details={detailsOf(pin, 'loot')} making={making} onWrite={(change, field) => onDetails('loot', change, field)} />;
     case 'puzzle':
       return (
         <PuzzlePart
@@ -238,4 +229,145 @@ function KindParts({ level, pin, material, onWrite, onDetails }: Pick<PinPanelPr
     default:
       return null;
   }
+}
+
+interface PartProps<K extends PinKind> {
+  details: Details[K];
+  making: MakingUp | null;
+  onWrite(change: Partial<Details[K]>, field: string): void;
+}
+
+/** Fills in what's known about something as its name's typed, unless the game master's said otherwise: `known` says what that is, by name. */
+function knowing<Row extends { name: string }, K extends keyof Row>(before: readonly Row[], after: readonly Row[], field: K, known: (name: string) => Row[K] | undefined): readonly Row[] {
+  if (after.length < before.length) return after;
+  return after.map((row, i) => {
+    const [old, value] = [before[i], known(row.name)];
+    if (row === old || row.name === old?.name || value === undefined) return row;
+    return row[field] === '' || (old && row[field] === known(old.name)) ? { ...row, [field]: value } : row;
+  });
+}
+
+/** Links to where some things are in the rules, each once. */
+function Pages({ things, source }: { things: readonly { name: string; page: string }[]; source: string }) {
+  const each = [...new Map(things.map((thing) => [thing.name, thing])).values()];
+  if (each.length === 0) return null;
+  return (
+    <p className="hint">
+      In {source}:{' '}
+      {each.map(({ name, page }, i) => (
+        <span key={name}>
+          {i > 0 && ', '}
+          <a href={page} target="_blank" rel="noopener">
+            {name}
+          </a>
+        </span>
+      ))}
+    </p>
+  );
+}
+
+const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
+
+/** Who's there, how hard they are for the party, and what they're up to. */
+function EncounterPart({ details: { creatures, hard, doing }, making, onWrite }: PartProps<'encounter'>) {
+  const id = useId();
+  const [rules, party] = [making?.rules, making?.party];
+  const measured = rules && party ? measure(creatures, party, rules) : null;
+  const known = creatures.flatMap(({ name }) => rules?.monster(name) ?? []);
+  return (
+    <>
+      <Rows<Creature>
+        each="Creature"
+        label="Creatures"
+        columns={[
+          { field: 'count', label: 'How many', placeholder: '2d4', short: 'tiny' },
+          { field: 'name', label: 'Name', placeholder: 'wolves', suggest: rules?.monsters.map(({ name }) => name) },
+          { field: 'danger', label: 'Challenge rating', placeholder: 'CR', short: 'tiny' },
+        ]}
+        rows={creatures}
+        blank={ROWS.creatures}
+        onChange={(next, field) => onWrite({ creatures: knowing(creatures, next, 'danger', (name) => rules?.monster(name)?.danger) }, `creatures ${field}`)}
+      />
+      {rules && <Pages things={known} source={rules.source} />}
+      <div className="row">
+        <label htmlFor={`${id}-hard`}>How hard</label>
+        <select id={`${id}-hard`} value={hard} onChange={(event) => onWrite({ hard: event.target.value }, 'hard')}>
+          <option value="">{measured ? `${capital(HARDNESS_NAMES[measured.hard])}, worked out` : 'Not said'}</option>
+          {HARDNESS.map((each) => (
+            <option key={each} value={each}>
+              {capital(each)}
+            </option>
+          ))}
+        </select>
+      </div>
+      {measured && party ? (
+        <p className="hint">
+          {written(measured.xp)} XP between {party.size === 1 ? 'one character' : `${party.size} characters`} of level {party.level}
+          {hard !== '' && hard !== measured.hard && `, which is ${HARDNESS_NAMES[measured.hard]}`}.
+        </p>
+      ) : (
+        creatures.length > 0 && rules && <p className="hint">Give each a number and a challenge rating, and this says how hard they are.</p>
+      )}
+      <Words label="What they’re doing" value={doing} field="doing" placeholder="Asleep, but the straw rustles" onChange={(doing) => onWrite({ doing }, 'doing')} />
+    </>
+  );
+}
+
+/** What's there to find, each thing with ways to keep it or swap it, and where the next comes from. */
+function LootPart({ details: { items, kept, from }, making, onWrite }: PartProps<'loot'>) {
+  const id = useId();
+  const [rules, tables] = [making?.rules, making?.tables ?? []];
+  const yours = tables.find((table) => table.id === YOUR_ITEMS)?.rows ?? [];
+  const known = items.flatMap(({ name }) => rules?.magicItem(name) ?? []);
+  function worth(name: string): string | undefined {
+    const mine = yours.find((row) => row.name.trim() !== '' && row.name.trim().toLowerCase() === name.trim().toLowerCase());
+    const magic = rules?.magicItem(name);
+    return mine?.worth ?? (rules && magic ? worthOf(magic, rules) : undefined);
+  }
+  return (
+    <>
+      <Rows<Item>
+        each="Item"
+        label="What’s in it"
+        columns={[
+          { field: 'name', label: 'Name', placeholder: 'A silver cup', suggest: rules && [...new Set([...yours.map(({ name }) => name.trim()).filter(Boolean), ...rules.magic.map(({ name }) => name)])] },
+          { field: 'worth', label: 'Worth', placeholder: '25 gp' },
+        ]}
+        rows={items}
+        blank={ROWS.items}
+        read={rules && ((text) => readLines(text, rules.money).map(({ name, worth }) => ({ name, worth, locked: false })))}
+        more={(item, line) => (
+          <span className="item-buttons">
+            <button type="button" className="small" aria-pressed={item.locked} aria-label={`Lock item ${line + 1}`} title={item.locked ? 'It stays when the rest is rerolled' : 'Keep it when the rest is rerolled'} onClick={() => onWrite({ items: items.map((each) => (each === item ? { ...item, locked: !item.locked } : each)) }, `items lock ${line}`)}>
+              {item.locked ? '🔒' : '🔓'}
+            </button>
+            <button type="button" className="small" disabled={!making || item.locked} aria-label={`Reroll item ${line + 1}`} title="Swap it for something else like it" onClick={() => making?.onRerollItem(line)}>
+              🎲
+            </button>
+            <button type="button" className="small" aria-pressed={isYours(tables, item)} disabled={item.name.trim() === ''} aria-label={`Keep item ${line + 1} in Your items`} title={isYours(tables, item) ? 'It’s in Your items' : 'Keep it in Your items, to turn up again'} onClick={() => void keepItem(item)}>
+              ★
+            </button>
+          </span>
+        )}
+        onChange={(next, field) => onWrite({ items: knowing(items, next, 'worth', worth) }, `items ${field}`)}
+      />
+      {rules && <Pages things={known} source={rules.source} />}
+      <div className="row">
+        <label htmlFor={`${id}-from`}>Rolled on</label>
+        <select id={`${id}-from`} value={from} onChange={(event) => onWrite({ from: event.target.value }, 'from')}>
+          <option value="">everything</option>
+          {tables.map((table) => (
+            <option key={table.id} value={table.id} disabled={!canRoll(table)}>
+              {tableName(table)}
+            </option>
+          ))}
+          {from !== '' && !tables.some((table) => table.id === from) && <option value={from}>a table that isn’t in this browser</option>}
+        </select>
+        <button type="button" disabled={!making} onClick={making?.onAnotherItem}>
+          🎲 One more
+        </button>
+      </div>
+      <Words label="What guards or hides it" value={kept} field="kept" placeholder="Under the third flagstone" onChange={(kept) => onWrite({ kept }, 'kept')} />
+    </>
+  );
 }

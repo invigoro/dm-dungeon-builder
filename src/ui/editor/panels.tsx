@@ -6,6 +6,7 @@ import { reachOf } from '../../engine/paths';
 import { detailsOf, KIND_NAMES, PIN_KINDS, pinAt, pinsIn, pinTitle, WAY_NAMES, type Leads, type Pin, type PinKind } from '../../engine/pins';
 import { roomPlaces } from '../../engine/rooms';
 import { gridOf } from '../../engine/topology/grid';
+import { isLoose } from '../../engine/stock/stock';
 import { waysTo } from '../../engine/ways';
 import { Badge } from './pinLooks';
 
@@ -25,6 +26,8 @@ interface RoomPanelProps {
   onFind(): void;
   onLock(locked: boolean): void;
   onReroll(): void;
+  /** Makes up what's in it, or null until there's anything to make it up from. */
+  onFill: (() => void) | null;
   onOpenPin(id: number): void;
   /** Puts a new pin somewhere in the room. */
   onAddPin(cell: number, kind: PinKind): void;
@@ -33,7 +36,7 @@ interface RoomPanelProps {
 }
 
 /** The selected room: its name, what's in it, what to read aloud, and the game master's notes. */
-export function RoomPanel({ level, leads, room, number, onWrite, onRenumber, onFind, onLock, onReroll, onOpenPin, onAddPin, onRemove, onClose }: RoomPanelProps) {
+export function RoomPanel({ level, leads, room, number, onWrite, onRenumber, onFind, onLock, onReroll, onFill, onOpenPin, onAddPin, onRemove, onClose }: RoomPanelProps) {
   const id = useId();
   const place = roomPlaces(level).get(room.id);
   const [adding, setAdding] = useState<PinKind>('encounter');
@@ -63,6 +66,9 @@ export function RoomPanel({ level, leads, room, number, onWrite, onRenumber, onF
           </label>
           <button type="button" disabled={locked} title={locked ? 'Unlock it first' : 'Make this room again'} onClick={onReroll}>
             🎲 Reroll this room
+          </button>
+          <button type="button" disabled={!onFill} title="Make up its encounters, traps and loot. What’s yours or locked stays" onClick={onFill ?? undefined}>
+            🎲 {pins.some(isLoose) ? 'Reroll what’s in it' : 'Fill it'}
           </button>
         </div>
       )}

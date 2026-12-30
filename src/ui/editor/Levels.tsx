@@ -77,7 +77,8 @@ interface NewLevelProps {
   where: Adding['where'];
   /** The way on that level that's to lead to it, or 0 for a new one. */
   pin: number;
-  onAdd(adding: Adding): void;
+  /** Adds it, and fills it if it's asked to. */
+  onAdd(adding: Adding, fill: boolean): void;
   onClose(): void;
 }
 
@@ -92,6 +93,8 @@ export function NewLevel({ dungeon, level, where: first, pin: pinId, onAdd, onCl
   const [kind, setKind] = useState<GridKind>(level.kind);
   const [size, setSize] = useState<Size | null>({ width: level.width, height: level.height });
   const [way, setWay] = useState<WayKind | ''>(pin ? detailsOf(pin, 'way').how : 'stairs');
+  // As the others are.
+  const [filling, setFilling] = useState(dungeon.levels.some(({ stock }) => stock !== null));
   const here = levelName(dungeon, level.id);
   const nowhere = level.ground.every((ground) => ground === SOLID);
   return (
@@ -102,7 +105,7 @@ export function NewLevel({ dungeon, level, where: first, pin: pinId, onAdd, onCl
         event.preventDefault();
         if (!size) return;
         const called = name.trim() || (preset ? freeName(dungeon, preset.name) : '');
-        onAdd({ beside: level.id, where, level: newLevel(kind, size.width, size.height, called), making: preset && { preset }, way: way || null, pin: pinId, seed: randomSeed() });
+        onAdd({ beside: level.id, where, level: newLevel(kind, size.width, size.height, called), making: preset && { preset }, way: way || null, pin: pinId, seed: randomSeed() }, preset !== null && filling);
       }}
     >
       <div className="row">
@@ -129,6 +132,12 @@ export function NewLevel({ dungeon, level, where: first, pin: pinId, onAdd, onCl
           <option value={DRAWN}>Draw it yourself</option>
         </select>
       </div>
+      {preset && (
+        <label className="check">
+          <input type="checkbox" checked={filling} onChange={(event) => setFilling(event.target.checked)} />
+          <span>Fill it with encounters, traps and loot</span>
+        </label>
+      )}
       <div className="field">
         <label htmlFor={`${id}-name`}>Name</label>
         <input id={`${id}-name`} value={name} maxLength={LONGEST.name} placeholder={preset ? freeName(dungeon, preset.name) : 'You can name it later'} onChange={(event) => setName(event.target.value)} />

@@ -14,9 +14,10 @@ changes two things:
 
 The site must be static, hosted on GitHub Pages, and everything runs in the browser.
 
-**Current phase:** Phases 0 to 4 are done: a dungeon of several levels can be generated or drawn by
-hand, joined by stairs, keyed in full with pins, looked over for mistakes, and kept. Phase 5 is next,
-when Tim says to start it. The repository stays private until the site is mostly ready to publish.
+**Current phase:** Phases 0 to 5 are done: a dungeon of several levels can be generated or drawn by
+hand, joined by stairs, filled with encounters, traps and loot for a party, looked over for mistakes,
+and kept. Phase 6 is next, when Tim says to start it. The repository stays private until the site is
+mostly ready to publish.
 
 ## What was asked for, and where it is
 
@@ -93,7 +94,8 @@ Each level is generated in steps, all from one seed:
 2. **Joining:** every area reached from the way in, by adding passages where one isn't.
 3. **Edges and ground:** doors, water, lava, rubble. This never cuts anywhere off.
 4. **Rooms:** numbered from the way in, each given a purpose from the preset (guardroom, shrine).
-5. **Stocking** (Phase 5): encounters, traps, challenges and loot, as thickly as asked.
+5. **Stocking:** encounters, traps, challenges, loot, and things and people to find, as thickly as
+   asked. See [Filling a level](#filling-a-level).
 
 Everything after joining can be rerolled alone. A new layout or new passages mean new doors and
 rooms too, so those are rerolled together.
@@ -116,9 +118,10 @@ from another level come out. It has a tool of its own, to move it or put one in 
 
 ### Presets
 
-A preset is data, not code: a layout and its settings, what solid is, its doors and grounds, and what
-rooms are for. Later phases add what to stock them with, and which Stele material its inscriptions
-use. Adding one takes one file, and a line in the list of them.
+A preset is data, not code: a layout and its settings, what solid is, its doors and grounds, what
+rooms are for, and which Stele material its inscriptions use. What it's filled with is a second file,
+in `presets/contents/`, which loads apart from the page. Adding a preset takes those two files, a line
+in each one's list, and saying which creatures suit it.
 
 - **Phase 2, one for each layout:** dungeon, castle, cave, labyrinth, forest.
 - **Phase 7:** underground volcano, docks, crypt, temple, sewers, mine, wizard's tower, ship,
@@ -126,18 +129,38 @@ use. Adding one takes one file, and a line in the list of them.
 - **The game master's own:** any preset's settings can be changed and kept under a new name.
 
 Settings show plain choices first (how crowded, how many loops, how many doors), with the layout's own
-numbers behind **More settings**. How dangerous it is joins them in Phase 5, when there's something to
-be dangerous.
+numbers behind **More settings**. What it's filled with has settings of its own.
+
+### Filling a level
+
+- **One click fills it,** and it's on from the start when a dungeon is generated. It suits the party's
+  size and level, which belong to the dungeon.
+- **About two rooms in five have an encounter.** Some have a trap, a challenge, loot, a sight, a person
+  or an inscription, and some have nothing. Passages can have traps.
+- **It leads up to something.** The first room is easy, and the one furthest in has a hard encounter and
+  the best of the loot. A room behind a secret door is likely to have loot too.
+- **What's in a room suits it:** a cold hearth is in a kitchen, and something swims where there's water.
+  The same creatures turn up in several rooms, as if they lived there, and few other things come up
+  twice in a dungeon.
+- **How much of each** can be set: encounters, danger, traps, treasure, and the rest. A cave can also be
+  filled like a castle.
+- **What's made up can be replaced,** and what the game master writes can't. A pin that's been made up
+  is theirs once it's changed or moved. One can be locked as it is, rerolled alone, or made up in a
+  blank pin.
+- A room with a pin of the game master's own gets nothing more, unless they put it there. Stairs and
+  notes don't count.
+- Rerolling part of the map fills only what's new.
+- Puzzles aren't made up, as Daedalus makes those.
 
 ### Rerolling without losing work
 
-- 🎲 rerolls the whole level, one step (its doors and ground, or its names, and later its loot), one
+- 🎲 rerolls the whole level, one step (its doors and ground, its names, or what's in its rooms), one
   room, or a dragged area.
 - A room can be **locked**, and so can any area. Rerolling works round them, and joins them to what it
   makes. Locks show as faint stripes on the map.
-- **A pin** locks its cell, and the room it's in. If they're unlocked again, a reroll that replaces
-  them takes the pin too, and says so, unless it's a way to [another level](#levels). Pins get locks of
-  their own in Phase 5, when they can be rerolled.
+- **A pin** locks its cell, and the room it's in, unless it was only [made up](#filling-a-level). If
+  they're unlocked again, a reroll that replaces them takes the pin too, and says so, unless it's a way
+  to [another level](#levels).
 - Anything changed by hand is locked at once, rock that's been filled back in included. Rerolling
   says what it will keep. It cuts a passage through locked rock only if a room can't be reached any
   other way.
@@ -182,7 +205,8 @@ solid rock, so that filling in the floor under one never loses what was written.
 - **Any pin can open doors,** with a key, a lever or an answer. The check then makes sure it can be got
   to before the doors it opens.
 - **Some kinds have more:**
-  - **Encounter:** creatures and how many, what they're doing, and how hard it is.
+  - **Encounter:** creatures and how many, what they're doing, and how hard it is, which is worked out
+    unless the game master says.
   - **Trap:** how it's noticed, how it's disarmed, what sets it off, and what it does.
   - **Challenge:** what stands in the way, and ways past it with their DCs. For now a DC is any few
     words, so it suits any game.
@@ -232,20 +256,26 @@ depends on it.
   (a drowned sailor's boots at the docks), and magic items by rarity.
 - **Any item can be locked,** changed or rerolled alone.
 - **Custom loot:** write an item straight into a pin, or keep it in **Your items** to use again.
-- **Custom tables:** rows with weights, dice (`2d6 gp`), and other tables inside them. A table can
-  be used alone, or mixed into the random loot.
+- **Custom tables:** rows with weights, dice (`2d6 gp`), and other tables inside them (`1d4 [Gems]`). A
+  table can be used alone, or mixed into the random loot. A list can be pasted in, one thing to a line.
+- **They belong to no one dungeon.** They're kept beside the dungeons, in a database of their own, and
+  go in the file that all the dungeons are exported to. A pin has its own copy of what was rolled. Undo
+  doesn't reach them, as it's one dungeon's.
 - **A tally** shows the gold and magic items on each level, and in the whole dungeon.
 
 ## Rules
 
 Each dungeon says which rules it's for: **D&D 2014**, **D&D 2024**, or **another game**. Phase 5
-builds the first, and Phase 6 the rest. New dungeons start with whichever was used last.
+built the first, and Phase 6 adds the rest. New dungeons will start with whichever was used last.
 
 The rules decide only four things: the creatures and magic items on offer, how an encounter's
 difficulty is worked out, which numbers a pin asks for (CR, XP, DC), and what money is called. The
 map, its generated shape, rooms, pins and levels are the same for any game.
 
-- **A set of rules is data,** as a preset is. The engine never assumes D&D.
+- **A set of rules is data,** as a preset is, with a few sums. The engine never assumes D&D:
+  `engine/rules.ts` says what it asks of a set, and each is loaded only when it's needed.
+- **Traps and challenges are written once,** for any rules. A word in braces, such as `{Athletics}` or
+  `{damage}`, is filled in by whichever they are.
 - **A dungeon names its rules from Phase 1,** before anything uses them, so that dungeons made early
   still open.
 - **A pin keeps its own copy** of what's put in it: the creature's name and numbers, not a link to a
@@ -303,13 +333,14 @@ What's missing shapes the work:
   use. Both editions give the same XP at every CR that appears in both, so 2014's encounters are
   measured against 2024's budget, and the page says so. It adds up XP plainly, so a big group of
   weak creatures may be harder than it says.
-- **Treasure tables,** and **what a magic item is worth in 2014,** are written from scratch. They
-  must not be copied from the Dungeon Master's Guide.
+- **What a magic item is worth in 2014** is 2024's value for its rarity, which the page says too.
+- **Treasure tables** are written from scratch: how much there is to find, and how rare. They must not
+  be copied from the Dungeon Master's Guide.
 - **Which creatures suit which preset** is written by hand, once for each edition, as their creatures
   differ.
 
-**Credit:** once anything from a document is used, the site and SOURCES.md must both carry its
-statement, word for word. Phase 5 needs both, as it takes its difficulty from the second.
+**Credit:** the site and SOURCES.md both carry each document's statement, word for word. Both are
+needed for 2014 alone, as its difficulty and values are from the second.
 
 > This work includes material taken from the System Reference Document 5.1 ("SRD 5.1") by Wizards of
 > the Coast LLC and available at https://dnd.wizards.com/resources/systems-reference-document. The
@@ -332,7 +363,7 @@ edition" or "5E compatible".
 - **The page always says** whether the dungeon is saved. Daedalus lets a failed save pass quietly,
   but losing weeks of notes would be much worse than losing a puzzle.
 - **To a file:** one dungeon or all of them, exported and imported. This is the real backup, as
-  browsers can clear what sites store.
+  browsers can clear what sites store. The file of all of them has the loot tables too.
 - **The address** holds only the dungeon's id (`#d=…`), not the dungeon, which would be too long.
 - **Share a link** (Phase 8) packs a small dungeon into a link, for another game master. It says when one is
   too long, and offers the file instead.
@@ -351,7 +382,7 @@ the work. The rest wait in the backlog for Tim to choose.
 2. **Print it** (Phase 8): the map and its room key, laid out as a published adventure.
 3. **A map for the players** (Phase 8): a picture with no pins, numbers or secret doors, at a set
    number of pixels to a square, so it lines up in Roll20 or Foundry.
-4. **How hard is it?** (Phase 5): give the party's size and level, and each encounter says low,
+4. **How hard is it?** (Phase 5, done): give the party's size and level, and each encounter says low,
    moderate or high. [Rules](#rules) says how it's worked out.
 5. **Dungeon check** (Phase 3, done): warns of rooms and pins that can't be reached, stairs that lead
    nowhere, a puzzle with no link, pins left blank or in solid rock, and a key locked behind its own
@@ -398,7 +429,7 @@ What exists now is marked •. The rest is planned.
 ```
 .claude/skills/dungeon-dev/   • how to work on this repository, for Claude
 .github/workflows/            • deploy.yml (main → Pages), test.yml (other branches)
-docs/PLAN.md · SOURCES.md     • this file; where the pictures come from
+docs/PLAN.md · SOURCES.md     • this file; where the creatures, magic items and pictures come from
 scripts/                      • build-icons.ts (before dev and build), icon-authors.ts (by hand)
 src/
   main.tsx · style.css        • opens the page
@@ -407,7 +438,7 @@ src/
     icons.ts · iconNames.ts   • pictures, and what they're called
     storage.ts                • small things kept in the browser
     site.ts · route.ts        • the site's name; what an address opens
-    library.ts · files.ts     • saved dungeons, in IndexedDB; files to download
+    library.ts · files.ts     • saved dungeons and loot tables, in IndexedDB; files to download
   engine/                     plain TypeScript: no React, no DOM
     topology/                 • square and hex
     dungeon.ts · read.ts      • the dungeon, and reading one from untrusted data
@@ -419,17 +450,26 @@ src/
     pins.ts                   • what a pin is, and what each kind has
     find.ts · check.ts        • searching rooms and pins; the dungeon check
     generate/                 • a file for each step, and each layout; what must hold of a level
-    stock/ · loot/            filling rooms; loot tables and dice
+    rules.ts                  • what's asked of a set of rules
+    stock/                    • filling a level: what goes where, encounters, and the settings
+    loot/                     • finding loot, the game master's tables, dice, money and the tally
   presets/                    • a file for each preset, and the list of them
-  rules/                      a folder for each set of rules, loaded only when needed; your own lists
+    contents/                 • what each is filled with, loaded apart from the page
+  rules/                      • the sets of rules, loaded only when needed; later, your own lists
+    dnd.ts · ways.ts          • what both editions share; what particular creatures might be doing
+    dnd-2014/                 • its creatures, magic items, and which creatures are found together
   sisters/                    • links to Daedalus and Stele, made and read
+  test/                       • what the tests share
   ui/
     App.tsx                   • the page the address holds
     Home.tsx · Site.tsx       • the home page and its frame
     NewDungeon.tsx · YourDungeons.tsx · OpenDungeon.tsx   • starting, listing and opening dungeons
-    SizePicker.tsx            • how big a level is
+    LootTables.tsx · tables.ts   • the game master's loot tables; keeping them, for every page
+    useSupplies.ts            • the rules, and what the presets are filled with, once they've loaded
+    SizePicker.tsx · PartyFields.tsx   • how big a level is; who it's for
+    Rows.tsx · Slider.tsx     • a list written a line at a time; a setting
     IconPicker.tsx · IconCredit.tsx   • choosing a picture; naming its maker
-    editor/                   • the map, levels, pins, tools, generating, side panel and saving
+    editor/                   • the map, levels, pins, tools, generating, filling, side panel and saving
 ```
 
 ## Milestones
@@ -491,13 +531,24 @@ Daedalus's, with their tests. The site has a placeholder home page. It isn't liv
 - *Changed from the plan:* a level that's added is joined as it's made. Both ends of a way go together,
   and a reroll moves stairs rather than lose them. The search and the check cover every level.
 
-**Phase 5: Stock it.**
+**Phase 5: Stock it.** *(done; see below for what changed)*
 - D&D 2014's rules, as the first set of rules, kept apart from the engine as [Rules](#rules) says.
 - Random and custom loot, tables, and the tally.
 - Creatures, how hard an encounter is, traps and challenges.
 - The credit for both SRDs, on the site and in SOURCES.md.
 - *Done when* one click gives a generated level that could be run that night, and the game
   master's own loot table feeds it.
+- *Checked:* each preset is filled from 60 seeds in squares and 60 in hexes, for parties of every size
+  and level, with nothing left out, nothing the check complains of, and no encounter harder than high.
+  Encounters come out as hard as they're asked to be at every level, for one, four and eight characters.
+  Several filled levels of each preset were read through. In Chrome, one click from the home page gave a
+  filled level, with things in it from a loot table written there. A 100 by 100 castle with 147 pins is
+  filled again in under a tenth of a second. A phone was tested by emulation.
+- *Not checked:* nobody has run one at a table yet, which is the real test of "that night".
+- *Changed from the plan:* a magic item's worth is from SRD 5.2.1 rather than made up. What a preset is
+  filled with is a file of its own. Pins have locks of their own only while they're as they were made up.
+  One dungeon's file doesn't carry the loot tables, as it holds copies of what was rolled; carrying them
+  is part of Phase 6, with the other lists.
 
 **Phase 6: Choose the rules.**
 - D&D 2024's creatures, magic items and item values, and which of them suit each preset so far.

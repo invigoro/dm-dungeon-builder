@@ -3,12 +3,12 @@ import { mulberry32, randomInt } from '../kit/rng';
 import { checkDungeon } from '../engine/check';
 import { newLevel, newDungeon, type Level } from '../engine/dungeon';
 import { addPin, addRoom, lock, lockPin, movePin, paint, writePin } from '../engine/edit';
-import { generate } from '../engine/generate/generate';
+import { generate, rerollOnly, rerollRoom } from '../engine/generate/generate';
 import type { LootTable } from '../engine/loot/tables';
 import { BLANK, detailsOf, longest, pinTitle, type Item, type Pin } from '../engine/pins';
 import { readDungeon, writeDungeon } from '../engine/read';
 import { measure } from '../engine/stock/encounters';
-import { anotherItem, canMakeUp, fill, isLoose, makeUpPin, rerollItem, type Stocking } from '../engine/stock/stock';
+import { anotherItem, canMakeUp, fill, isLoose, makeUpPin, refill, rerollItem, type Stocking } from '../engine/stock/stock';
 import { gridOf } from '../engine/topology/grid';
 import { GRID_KINDS } from '../engine/topology/topology';
 import { rules } from '../rules/dnd-2014';
@@ -80,6 +80,7 @@ describe('filling a level', () => {
   it('remembers what it was filled as', () => {
     expect(level.stock).toEqual({ preset: 'dungeon', settings: {} });
     expect(fill(bare, stocking('cave', 3, { settings: { traps: 10 } })).stock).toEqual({ preset: 'cave', settings: { traps: 10 } });
+    expect(fill(bare, stocking('dungeon', 3), new Set([bare.rooms[0].id])).stock).toBeNull();
   });
 
   it('puts down no more than it’s asked for', () => {
@@ -122,6 +123,43 @@ describe('filling a level', () => {
     const outside = (from: Level) => from.pins.filter((pin) => !only.has(level.roomAt[pin.cell]));
     expect(outside(again)).toEqual(outside(level));
     expect(again.pins.filter((pin) => only.has(level.roomAt[pin.cell]))).not.toEqual(level.pins.filter((pin) => only.has(level.roomAt[pin.cell])));
+  });
+
+  it('puts something in a room that’s asked for by itself, and something else than before', () => {
+    let [empty, same, all] = [0, 0, 0];
+    for (const { id } of level.rooms) {
+      for (let seed = 0; seed < 10; seed++) {
+        const inRoom = (from: Level) => from.pins.filter((pin) => from.roomAt[pin.cell] === id);
+        const [before, after] = [inRoom(level), inRoom(fill(level, stocking('dungeon', seed), new Set([id])))];
+        if (after.length === 0) empty++;
+        const titles = new Set(before.map(({ title }) => title).filter(Boolean));
+        same += after.filter(({ title }) => titles.has(title)).length;
+        all += after.length;
+      }
+    }
+    expect(empty).toBe(0);
+    expect(same / all).toBeLessThan(0.03);
+  });
+
+  it('is done again after a reroll, only where there’s something new', () => {
+    const making = { preset: presetOf('dungeon')!, seed: 77 };
+    const outside = (from: Level, rooms: readonly number[]) => from.pins.filter((pin) => from.roomAt[pin.cell] !== 0 && !rooms.includes(from.roomAt[pin.cell]));
+    for (let seed = 0; seed < 20; seed++) {
+      const { id } = level.rooms[seed % level.rooms.length];
+      const bared = rerollRoom(level, { ...making, seed }, id);
+      const again = refill(level, bared, stocking('dungeon', seed));
+      const fresh = again.rooms.filter((room) => !level.rooms.includes(room)).map((room) => room.id);
+      expect(outside(again, fresh)).toEqual(outside(bared, fresh));
+      expect(again.pins.some((pin) => fresh.includes(again.roomAt[pin.cell]))).toBe(true);
+
+      // Water where there was floor moves what stood there, and what's all new is all filled.
+      const flooded = refill(level, rerollOnly(level, { ...making, preset: presetOf('cave')!, seed }, 'doors'), stocking('dungeon', seed));
+      expect(checkDungeon({ levels: [flooded] }).filter(({ about }) => about?.what === 'pin')).toEqual([]);
+      const all = refill(level, generate(level, { ...making, seed }), stocking('dungeon', seed));
+      expect(kinds(all, 'encounter').length).toBeGreaterThan(2);
+      expect(new Set(all.pins.map(({ cell }) => cell)).size).toBe(all.pins.length);
+    }
+    expect(refill(level, level, stocking('dungeon', 1))).toBe(level);
   });
 
   it('works on a level drawn by hand, with no way in', () => {

@@ -57,15 +57,28 @@ docs/PLAN.md has the full layout, and marks what exists. The rules behind it:
 - `src/engine/` is plain TypeScript, with no React and no DOM.
 - **Squares and hexes:** nothing outside `engine/topology/` may assume a cell has four sides, or do
   its own arithmetic on neighbours, edges or corners. Tests of the engine run on both.
-- **Presets are data.** A new kind of dungeon should need a file of its own and no new code. To add
-  one, write `src/presets/<id>.ts`, a test beside it that calls `trySeeds`, and a line in
-  `src/presets/index.ts`. Then look at several seeds of it in a browser, in squares and in hexes. The
-  engine never imports a preset.
+- **Presets are data.** A new kind of dungeon should need no new code. The engine never imports a
+  preset. To add one:
+  1. Write `src/presets/<id>.ts`, a test beside it that calls `trySeeds`, and a line in
+     `src/presets/index.ts`.
+  2. Write what it's filled with in `src/presets/contents/<id>.ts`, and a line in the `index.ts` there.
+     `common.ts` has what suits several.
+  3. Add its id to the bands of creatures that suit it, in `src/rules/dnd-2014/bands.ts`. A test says if
+     any party would find too little.
+  4. Look at several seeds of it in a browser, in squares and in hexes, and read what's in the rooms.
 - **What must hold of a generated level** is in `engine/generate/check.ts`, and every seed is tested
   against it. Add to it when a generator gains something that could go wrong.
 - **Rules are data too.** The engine never assumes D&D: creatures, items, difficulty and the words
-  for them come from the dungeon's rules (2014, 2024 or another game). A pin keeps its own copy of
-  what's put in it, so changing the rules never changes what's already placed.
+  for them come from the dungeon's rules (2014, 2024 or another game). `engine/rules.ts` says what it
+  asks of them, and `src/rules/` has each set. A pin keeps its own copy of what's put in it, so changing
+  the rules never changes what's already placed.
+- **The rules and contents load apart from the page,** through `supplies()` in `src/rules/index.ts`.
+  Import only their types anywhere else, or they all end up in the page's first file.
+- **What's made up is marked** (`pin.made`), and only that is replaced when a level's filled again. Every
+  edit that changes a pin takes the mark off, which makes it the game master's. Never replace a pin
+  without it.
+- **Loot tables** belong to no one dungeon, so they're outside the engine's edits and undo.
+  `src/ui/tables.ts` keeps them, and is the only thing that writes them.
 - **Pins** (`engine/pins.ts`): what each kind has is in `BLANK`, and lists' lines in `ROWS`. The reader,
   search and copying all work from those, so a new field needs only a place there, a limit in `LIMITS`
   if it's long, and a box in `PinPanel.tsx`. A field that holds a link goes in `LINKS`, or an unsafe one
@@ -103,11 +116,12 @@ really made. After changing either, open one on the live site too.
 - Creatures and magic items come only from the SRD of their own edition: 5.1 for 2014, 5.2.1 for
   2024. Both are CC BY 4.0. The attribution for each one used goes on the site and in SOURCES.md,
   word for word; docs/PLAN.md has both.
-- Only 5.2.1 says how hard an encounter is or what items are worth. docs/PLAN.md says what 2014 does
-  instead.
+- Only 5.2.1 says how hard an encounter is or what items are worth, so 2014 uses its numbers too, and
+  the page says so.
 - Treasure tables, which creatures suit which preset, room descriptions and everything else are
-  written for this site. Never copy or
-  closely follow the Dungeon Master's Guide or any other book that isn't free to use.
+  written for this site. Never copy or closely follow the Dungeon Master's Guide or any other book that
+  isn't free to use.
+- SOURCES.md lists what came from which document, and what was written here. Keep it up to date.
 - Never commit anything from Tim's own campaign. Tests and examples use made-up names.
 
 ## Style

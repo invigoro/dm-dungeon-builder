@@ -1,14 +1,16 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Finding } from '../../engine/check';
 import { cellsOf, EDGES, GROUNDS, levelName, levelOf, LONGEST, newId, roomOf, SOLID, type Dungeon, type Level } from '../../engine/dungeon';
-import { addPin, lock, newPinId, removeRoom, renumberRoom, resize, withLevel, writeDetails, writePin, writeRoom } from '../../engine/edit';
+import { addPin, lock, lockPin, newPinId, removeRoom, renumberRoom, resize, withLevel, writeDetails, writePin, writeRoom } from '../../engine/edit';
 import { explore } from '../../engine/explore';
 import { find, NO_FILTER, type Filter } from '../../engine/find';
 import { begin as beginHistory, change, redo, undo, type History } from '../../engine/history';
 import { generate, rerollOnly, rerollRoom, wholeRooms } from '../../engine/generate/generate';
 import { addLevel, moveLevel, removeLevel, type Adding } from '../../engine/levels';
-import { KIND_NAMES, pinAt, pinOf, pinTitle, type Pin } from '../../engine/pins';
+import type { LootTable } from '../../engine/loot/tables';
+import { detailsOf, KIND_NAMES, MOST_ROWS, pinAt, pinOf, pinTitle, type Item, type Pin } from '../../engine/pins';
 import { roomPlaces } from '../../engine/rooms';
+import { anotherItem, fill, isLoose, makeUpPin, refill, rerollItem, type Stocking } from '../../engine/stock/stock';
 import { begin, blockOf, doorNear, edgeNear, extend, finish, type Action, type Stroke } from '../../engine/stroke';
 import { gridOf } from '../../engine/topology/grid';
 import type { Point } from '../../engine/topology/topology';
@@ -20,7 +22,10 @@ import { SITE_NAME } from '../../kit/site';
 import { PRESETS, presetOf } from '../../presets';
 import { MATERIALS } from '../../sisters/stele';
 import { IconCredit } from '../IconCredit';
+import { useTables } from '../tables';
+import { useSupplies } from '../useSupplies';
 import { cellsPath, EDGE_NAMES, GROUND_NAMES, sidesPath } from './drawing';
+import { FillPanel, type Stock } from './FillPanel';
 import { GeneratePanel, type Recipe } from './GeneratePanel';
 import { LevelSwitch, NewLevel, WayPart, type Faint } from './Levels';
 import { MapView } from './MapView';
@@ -112,7 +117,15 @@ export function Editor({ dungeon: opened, last, onOpen, onReload }: EditorProps)
   const { extent } = grid;
   /** What's been chosen to make each level as, where that isn't what it was made as last. */
   const [recipes, setRecipes] = useState<Readonly<Record<string, Recipe>>>({});
-  const recipe = recipes[level.id] ?? { preset: presetOf(level.recipe?.preset) ?? PRESETS[0], settings: level.recipe?.settings ?? {} };
+  const recipe = recipes[level.id] ?? { preset: presetOf(level.recipe?.preset ?? level.stock?.preset) ?? PRESETS[0], settings: level.recipe?.settings ?? {} };
+  const { ready, failed, retry } = useSupplies(dungeon.rules);
+  const { tables } = useTables();
+  /** What's been chosen to fill each level with, in the same way. Unless it's said, that goes with the kind of place. */
+  const [stocks, setStocks] = useState<Readonly<Record<string, Partial<Stock>>>>({});
+  const stock: Stock = {
+    preset: stocks[level.id]?.preset ?? (recipes[level.id] ? recipe.preset.id : (presetOf(level.stock?.preset)?.id ?? recipe.preset.id)),
+    settings: stocks[level.id]?.settings ?? level.stock?.settings ?? {},
+  };
 
   function choose(next: Chosen | null) {
     setChosen(next);
@@ -212,14 +225,41 @@ export function Editor({ dungeon: opened, last, onOpen, onReload }: EditorProps)
     choose({ what: 'pin', id, isNew: true });
     setFilter(NO_FILTER);
   }
-  /** Makes something again at random, and says so if it was all locked. */
-  function reroll(make: (making: Recipe & { seed: number }) => Level): Level {
-    const next = make({ ...recipe, seed: randomSeed() });
-    const gone = level.pins.length - next.pins.length;
+  /** All it takes to fill a level, or null if the rules aren't here yet. */
+  function stocking({ preset, settings }: Stock, { levels, party }: Dungeon = dungeon, id = level.id): Stocking | null {
+    const contents = ready?.contents[preset];
+    if (!ready || !contents) return null;
+    const used = levels.flatMap((other) => (other.id === id ? [] : other.pins.map(({ title }) => title).filter((title) => title.trim() !== '')));
+    return { preset, contents, rules: ready.rules, party, tables, settings, seed: randomSeed(), used };
+  }
+  /** Makes something again at random, and says so if it was all locked. Whatever's new is filled, if the level was, unless there's nothing new but its names. */
+  function reroll(make: (making: Recipe & { seed: number }) => Level, namesOnly = false): Level {
+    const bared = make({ ...recipe, seed: randomSeed() });
+    const making = level.stock && bared !== level && !namesOnly ? stocking(stock) : null;
+    const next = making ? refill(level, bared, making) : bared;
+    const left = new Set(bared.pins.map(({ id }) => id));
+    const gone = level.pins.filter((pin) => !left.has(pin.id) && !(making && isLoose(pin))).length;
     if (next === level) setSaid('Everything there is locked, so nothing’s changed.');
     else setSaid(gone > 0 ? `${gone === 1 ? 'A pin' : `${gone} pins`} went with what was there. Undo brings ${gone === 1 ? 'it' : 'them'} back.` : '');
     editLevel(() => next);
     return next;
+  }
+  /** Fills the level, or one of its rooms. */
+  function fillUp(only?: ReadonlySet<number>) {
+    const making = stocking(stock);
+    if (!making) return;
+    const next = fill(level, making, only);
+    const same = next.pins.length === level.pins.length && next.pins.every((pin, i) => pin === level.pins[i]);
+    setSaid(same ? 'Everything there is yours or locked, so nothing’s changed.' : '');
+    if (!same) editLevel(() => next);
+  }
+  /** Rolls some of the chosen pin's loot, on whatever it's set to be rolled on. */
+  function rollLoot(id: number, roll: (items: readonly Item[], making: Stocking, table: LootTable | null) => Item[]) {
+    const [making, from] = [stocking(stock), pinOf(level, id)];
+    if (!making || !from) return;
+    const loot = detailsOf(from, 'loot');
+    const items = roll(loot.items, making, tables.find((table) => table.id === loot.from) ?? null);
+    editLevel((level) => writeDetails(level, id, 'loot', { items }));
   }
   function rerollChosen() {
     if (!selected) return;
@@ -322,11 +362,12 @@ export function Editor({ dungeon: opened, last, onOpen, onReload }: EditorProps)
     goTo({ what: 'pin', id: lead.pin }, there);
     setSheet(false);
   }
-  function add(made: Adding) {
+  function add(made: Adding, filling: boolean) {
     const next = addLevel(dungeon, made);
     const added = levelOf(next, made.level.id);
     if (!added) return;
-    apply(() => next);
+    const making = filling && made.making ? stocking({ preset: made.making.preset.id, settings: {} }, next, added.id) : null;
+    apply(() => (making ? withLevel(next, added.id, (level) => fill(level, making)) : next));
     goToLevel(added);
     setSettings((settings) => ({ ...settings, tool: made.making ? 'select' : FIRST_SETTINGS.tool }));
     setSheet(false);
@@ -559,6 +600,7 @@ export function Editor({ dungeon: opened, last, onOpen, onReload }: EditorProps)
               }}
               onLock={(locked) => editLevel((level) => lock(level, cellsOf(level, room), locked))}
               onReroll={rerollChosen}
+              onFill={ready && (() => fillUp(new Set([room])))}
               onOpenPin={openPin}
               onAddPin={(cell, kind) => {
                 editLevel((level) => addPin(level, cell, kind));
@@ -577,6 +619,21 @@ export function Editor({ dungeon: opened, last, onOpen, onReload }: EditorProps)
               pin={pin}
               isNew={chosen?.isNew === true}
               material={presetOf(level.recipe?.preset)?.material ?? MATERIALS[0].id}
+              making={
+                ready && {
+                  rules: ready.rules,
+                  party: dungeon.party,
+                  tables,
+                  onMakeUp: () => {
+                    const making = stocking(stock);
+                    const table = pin.kind === 'loot' ? tables.find(({ id }) => id === detailsOf(pin, 'loot').from) : null;
+                    if (making) editLevel((level) => makeUpPin(level, pin.id, making, table));
+                  },
+                  onLock: (locked) => editLevel((level) => lockPin(level, pin.id, locked)),
+                  onRerollItem: (at) => rollLoot(pin.id, (items, making, table) => rerollItem(items, at, making, table)),
+                  onAnotherItem: () => rollLoot(pin.id, (items, making, table) => [...items, ...anotherItem(making, table)].slice(0, MOST_ROWS)),
+                }
+              }
               way={
                 <WayPart
                   dungeon={dungeon}
@@ -621,8 +678,20 @@ export function Editor({ dungeon: opened, last, onOpen, onReload }: EditorProps)
                   setSheet(false);
                   reroll((making) => generate(level, making));
                 }}
-                onRerollOnly={(what) => reroll((making) => rerollOnly(level, making, what))}
+                onRerollOnly={(what) => reroll((making) => rerollOnly(level, making, what), what === 'names')}
                 onUnlock={() => editLevel((level) => lock(level, [...level.locked.keys()], false))}
+              />
+              <FillPanel
+                dungeon={dungeon}
+                level={level}
+                ready={ready}
+                failed={failed}
+                onRetry={retry}
+                stock={stock}
+                onChange={(change) => setStocks({ ...stocks, [level.id]: { ...stocks[level.id], ...change } })}
+                onParty={(party) => apply((dungeon) => ({ ...dungeon, party }), 'party')}
+                onFill={() => fillUp()}
+                onUnlock={() => editLevel((level) => level.pins.reduce((level, { id }) => lockPin(level, id, false), level))}
               />
               <CheckPanel dungeon={dungeon} level={level} onOpen={openFinding} />
               <RoomList

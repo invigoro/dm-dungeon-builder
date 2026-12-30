@@ -1,7 +1,7 @@
 /** Finding loot at random, and counting up what there is. */
 import type { Dungeon, Level } from '../dungeon';
 import { detailsOf, type Item } from '../pins';
-import type { Party, Ruleset } from '../rules';
+import type { MagicItem, Party, Ruleset } from '../rules';
 import type { Contents } from '../stock/contents';
 import { pick } from '../stock/pick';
 import { randomInt, type Random } from '../../kit/rng';
@@ -36,8 +36,11 @@ function magicItem({ rules, party }: Looting, random: Random, rarity?: string): 
   const rare = rarity ?? pick(rules.rarities, random, (each) => luck[each] ?? 0);
   // What's used up is likelier, as it can be given out freely.
   const found = pick(rules.magic.filter((each) => each.rarity === rare), random, ({ once, weight }) => weight * (once ? 2.5 : 1));
-  return found && item(capital(found.name), `${found.rarity}, ${written(rules.price(found))} ${rules.money.unit}`);
+  return found && item(capital(found.name), worthOf(found, rules));
 }
+
+/** What's written for a magic item's worth: "rare, 4,000 gp". */
+export const worthOf = (found: MagicItem, rules: Ruleset) => `${found.rarity}, ${written(rules.price(found))} ${rules.money.unit}`;
 
 function coins({ contents, rules: { money } }: Looting, sum: number, random: Random): Item {
   const name = pick(contents.coins, random) ?? 'Coins';

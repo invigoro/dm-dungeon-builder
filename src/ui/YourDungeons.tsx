@@ -1,13 +1,15 @@
 import { useCallback, useEffect, useState, type ChangeEvent } from 'react';
 import { readDungeon } from '../engine/read';
 import { download } from '../kit/files';
-import { addAll, entries, exportFile, forget, readExport, type Entry } from '../kit/library';
+import { addAll, entries, exportFile, forget, readExport, tableShelf, type Entry } from '../kit/library';
 import { dungeonHash } from '../kit/route';
+import { findTables, isTable, saveTables, useTables } from './tables';
 
 /** "3 November 2026", in the reader's own way of writing dates. */
 const dayOf = (time: number) => new Date(time).toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' });
 const titleOf = (entry: Entry) => entry.title || 'Untitled dungeon';
 const dungeons = (count: number) => (count === 1 ? '1 dungeon' : `${count} dungeons`);
+const lootTables = (count: number) => (count === 1 ? '1 loot table' : `${count} loot tables`);
 
 /** The dungeons kept in this browser, to open again, and to keep as a file or move to another browser. */
 export function YourDungeons() {
@@ -15,6 +17,7 @@ export function YourDungeons() {
   const [kept, setKept] = useState<Entry[] | null | undefined>(undefined);
   const [forgetting, setForgetting] = useState<string | null>(null);
   const [said, setSaid] = useState('');
+  const { tables } = useTables();
 
   const refresh = useCallback(
     () =>
@@ -36,6 +39,13 @@ export function YourDungeons() {
     await refresh();
   }
 
+  /** Everything that's kept here, the loot tables too, so that one file's enough to move to another browser. */
+  async function exportAll() {
+    await saveTables();
+    const tables = await tableShelf.entries().catch(() => []);
+    download(`dungeons-${new Date().toISOString().slice(0, 10)}.json`, exportFile(kept ?? [], tables));
+  }
+
   async function upload(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0];
     event.target.value = '';
@@ -45,15 +55,19 @@ export function YourDungeons() {
       setSaid('That file doesn’t hold any dungeons from this site.');
       return;
     }
-    const good = found.filter((entry) => readDungeon(entry.data) !== null);
+    const good = found.dungeons.filter((entry) => readDungeon(entry.data) !== null);
+    const goodTables = found.tables.filter(isTable);
     try {
       const added = await addAll(good);
-      const same = good.length - added;
+      const addedTables = goodTables.length > 0 ? await tableShelf.addAll(goodTables) : 0;
+      if (addedTables > 0) await findTables();
+      const same = good.length + goodTables.length - added - addedTables;
+      const unread = found.dungeons.length - good.length;
       setSaid(
         [
-          `Added ${dungeons(added)}.`,
+          `Added ${dungeons(added)}${addedTables > 0 ? ` and ${lootTables(addedTables)}` : ''}.`,
           same > 0 && `${same === 1 ? '1 was' : `${same} were`} already here, and as new.`,
-          good.length < found.length && `${dungeons(found.length - good.length)} couldn’t be read.`,
+          unread > 0 && `${dungeons(unread)} couldn’t be read.`,
         ]
           .filter(Boolean)
           .join(' '),
@@ -98,7 +112,7 @@ export function YourDungeons() {
         </ul>
       )}
       <div className="row">
-        <button type="button" disabled={!kept || kept.length === 0} onClick={() => download(`dungeons-${new Date().toISOString().slice(0, 10)}.json`, exportFile(kept!))}>
+        <button type="button" disabled={(!kept || kept.length === 0) && tables.length === 0} onClick={exportAll}>
           Export them all to a file
         </button>
         <label className="button">
@@ -106,7 +120,7 @@ export function YourDungeons() {
           <input type="file" accept=".json,application/json" className="hidden-file" onChange={upload} />
         </label>
       </div>
-      <p className="hint">They’re kept only in this browser, which could clear them. Export them now and then to keep a copy, or to move them to another browser.</p>
+      <p className="hint">They’re kept only in this browser, which could clear them. Export them now and then to keep a copy, or to move them to another browser. Your loot tables go in the same file.</p>
       <p className="said" role="status">
         {said}
       </p>

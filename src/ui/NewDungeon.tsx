@@ -1,13 +1,19 @@
-import { useId, useState } from 'react';
+import { useEffect, useId, useState } from 'react';
 import { LONGEST, newDungeon, SIZES, type Dungeon } from '../engine/dungeon';
 import { generate } from '../engine/generate/generate';
 import type { Preset } from '../engine/generate/settings';
+import { readParty } from '../engine/read';
+import { fill } from '../engine/stock/stock';
 import type { GridKind } from '../engine/topology/topology';
 import { randomSeed } from '../kit/rng';
+import { load, store } from '../kit/storage';
 import { PRESETS } from '../presets';
+import { supplies } from '../rules';
 import { IconCredit } from './IconCredit';
 import { iconMask } from './IconPicker';
+import { PartyFields } from './PartyFields';
 import { SizePicker, type Size } from './SizePicker';
+import { useTables } from './tables';
 
 const BY_HAND = 'pencil-ruler';
 const PICTURES = [...PRESETS.map((preset) => preset.icon), BY_HAND];
@@ -17,6 +23,9 @@ const KINDS: readonly { kind: GridKind; name: string; says: string }[] = [
   { kind: 'hex', name: 'Hexes', says: 'for caves and open country' },
 ];
 
+/** Where the party's remembered, as it's likely to be the same one next time. */
+const PARTY = 'party';
+
 /** Starting a dungeon: what to generate, if anything, its title, its grid, and how big its first level is. */
 export function NewDungeon({ onStart }: { onStart(dungeon: Dungeon): void }) {
   const id = useId();
@@ -25,16 +34,28 @@ export function NewDungeon({ onStart }: { onStart(dungeon: Dungeon): void }) {
   const [preset, setPreset] = useState<Preset | null>(PRESETS[0]);
   const [kind, setKind] = useState<GridKind>('square');
   const [size, setSize] = useState<Size | null>({ width: SIZES[0].size, height: SIZES[0].size });
+  const [filling, setFilling] = useState(true);
+  const [party, setParty] = useState(() => readParty(load(PARTY)));
+  const { tables } = useTables();
+  useEffect(() => store(PARTY, party), [party]);
+
+  async function start(size: Size) {
+    const dungeon = newDungeon({ title: title.trim(), kind, party, ...size });
+    if (!preset) return onStart(dungeon);
+    const level = generate({ ...dungeon.levels[0], name: preset.name }, { preset, seed: randomSeed() });
+    // If the rules can't be fetched, it opens with nothing in it, and can be filled there.
+    const ready = filling ? await supplies(dungeon.rules).catch(() => null) : null;
+    const contents = ready?.contents[preset.id];
+    const filled = ready && contents ? fill(level, { preset: preset.id, contents, rules: ready.rules, party, tables, settings: {}, seed: randomSeed() }) : level;
+    onStart({ ...dungeon, levels: [filled] });
+  }
 
   return (
     <form
       className="panel"
       onSubmit={(event) => {
         event.preventDefault();
-        if (!size) return;
-        const dungeon = newDungeon({ title: title.trim(), kind, ...size });
-        const [level] = dungeon.levels;
-        onStart(preset ? { ...dungeon, levels: [generate({ ...level, name: preset.name }, { preset, seed: randomSeed() })] } : dungeon);
+        if (size) void start(size);
       }}
     >
       <h2>New dungeon</h2>
@@ -61,6 +82,18 @@ export function NewDungeon({ onStart }: { onStart(dungeon: Dungeon): void }) {
             </span>
           </label>
         ))}
+      </div>
+      <div className="row party">
+        {preset && (
+          <label className="check">
+            <input type="checkbox" checked={filling} onChange={(event) => setFilling(event.target.checked)} />
+            <span>
+              <strong>Fill it</strong> with encounters, traps and loot,
+            </span>
+          </label>
+        )}
+        <span>{preset ? 'for' : 'For'}</span>
+        <PartyFields party={party} onChange={setParty} />
       </div>
       <SizePicker cells={kind === 'hex' ? 'hexes' : 'squares'} onPick={setSize}>
         <button type="submit" className="primary" disabled={!size}>
