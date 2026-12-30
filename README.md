@@ -1,8 +1,11 @@
-# Dungeon Builder
+# Minos
 
 Dungeons for tabletop games. A game master generates a dungeon or draws one, in squares or hexes,
 fills it with encounters, traps and loot to suit the party, and changes whatever they like. It's for
-the game master's eyes only: the players never need to see it.
+the game master's eyes only: the players never need to see it. It's named after Minos, the king who
+had Daedalus build the Labyrinth.
+
+**Live site:** https://minos.invigoro.me/
 
 It has the creatures and magic items of D&D's free 2014 rules. For another game, everything can be
 written by hand. [docs/PLAN.md](docs/PLAN.md) says what's coming, and in what order.
@@ -75,7 +78,6 @@ The pictures are written to `public/icons/` before every dev server and build, f
 `@iconify-json/game-icons` and `@iconify-json/fa7-solid` packages. [SOURCES.md](SOURCES.md) says
 where they come from, how each is credited, and how to update them.
 
-Every push to `main` runs the tests and builds the site, and once the repository is public, deploys
-it to GitHub Pages ([`.github/workflows/deploy.yml`](.github/workflows/deploy.yml)). Pushes to other
+Every push to `main` runs the tests, builds the site and deploys it to GitHub Pages ([`.github/workflows/deploy.yml`](.github/workflows/deploy.yml)). Pushes to other
 branches run the tests and the build without deploying
 ([`.github/workflows/test.yml`](.github/workflows/test.yml)).

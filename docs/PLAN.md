@@ -1,4 +1,4 @@
-# Dungeon Builder implementation plan
+# Minos implementation plan
 
 A tool for game masters to build a dungeon and run it. It generates a level, or the game master
 draws one, and any generated level can be redrawn by hand. Icons on the map hold what's there:
@@ -16,8 +16,8 @@ The site must be static, hosted on GitHub Pages, and everything runs in the brow
 
 **Current phase:** Phases 0 to 5 are done: a dungeon of several levels can be generated or drawn by
 hand, joined by stairs, filled with encounters, traps and loot for a party, looked over for mistakes,
-and kept. Phase 6 is next, when Tim says to start it. The repository stays private until the site is
-mostly ready to publish.
+and kept. Phase 6 is under way. The site went live as Minos, at https://minos.invigoro.me/, on
+2026-12-30.
 
 ## What was asked for, and where it is
 
@@ -409,17 +409,10 @@ the work. The rest wait in the backlog for Tim to choose.
 - **Vite + React + TypeScript**, set up as Daedalus is, with **Vitest** and **Testing Library**.
 - **Node 24**, pinned in `.nvmrc`. Anything from 22.12 up works.
 - **No other libraries** in the site itself. The tests use `fake-indexeddb` too.
-- [`deploy.yml`](../.github/workflows/deploy.yml) tests and builds every push to `main`, and
-  deploys it if the repository is public. [`test.yml`](../.github/workflows/test.yml) runs the same
-  checks on other branches.
-- **Private for now.** Tim will make the repository public, and choose the name and the subdomain,
-  once the site is mostly ready to publish. Until then it runs locally, with `npm run dev`.
-- **Going live,** in this order:
-  1. Settle the name, and put it in the places the dungeon-dev skill lists.
-  2. Make the repository public.
-  3. Set Settings → Pages → Source to GitHub Actions.
-  4. Push to `main`, or run the deploy workflow by hand.
-  5. Set the custom domain, with a CNAME record pointing at `invigoro.github.io`.
+- [`deploy.yml`](../.github/workflows/deploy.yml) tests, builds and deploys every
+  push to `main`. [`test.yml`](../.github/workflows/test.yml) runs the same checks on other branches.
+- **Served at https://minos.invigoro.me/,** set as the custom domain in Settings → Pages, with a CNAME
+  record pointing at `invigoro.github.io`.
 - **Fully static.** Nothing is sent anywhere.
 
 ## Project layout
@@ -598,13 +591,10 @@ Made while planning, or by Tim where it says so.
   game master's own, as a phase of its own.
 - **Rules kept apart from everything else,** so that a game that isn't D&D is a full choice rather
   than D&D with parts missing.
-- **"Dungeon Builder" for now, and private** (Tim, 2026-12-29). The name, the subdomain and going
-  public wait until the site is mostly ready to publish.
+- **Minos** (Tim, 2026-12-30), after the king who had Daedalus build the Labyrinth. It was private, and
+  called Dungeon Builder, until the end of Phase 5.
 
 ## Open questions
 
-1. **Which extras?** Five are planned in, and one of them, the dungeon check, is done. Any of the rest
-   could be dropped, or swapped for one in the backlog.
-2. **The name,** when it's time to publish. Suggested so far: **Knossos**, the palace where Daedalus
-   built the Labyrinth; **Avernus**, the way down to the underworld, though D&D uses it too;
-   **Oubliette**, a forgotten dungeon cell; **Hypogeum**, an underground chamber.
+- **Which extras?** Five are planned in, and one of them, the dungeon check, is done. Any of the rest
+  could be dropped, or swapped for one in the backlog.

@@ -1,20 +1,17 @@
 ---
 name: dungeon-dev
-description: How to work on Dungeon Builder (this repo, dm-dungeon-builder), Tim's static dungeon builder for tabletop game masters. Covers where the plan lives, the stack and commands, how the code is laid out, squares and hexes, links to Daedalus and Stele, what the loot and creatures may come from, tests, checking in a browser, this Windows machine's shell quirks, and committing and pushing to main as work goes, with no Claude co-author trailer. Use it for any code, test, docs or commit work in this repo.
+description: How to work on Minos (this repo, dm-dungeon-builder), Tim's static dungeon builder for tabletop game masters. Covers where the plan lives, the stack and commands, how the code is laid out, squares and hexes, links to Daedalus and Stele, what the loot and creatures may come from, tests, checking in a browser, this Windows machine's shell quirks, and committing and pushing to main as work goes, with no Claude co-author trailer. Use it for any code, test, docs or commit work in this repo.
 ---
 
-# Working on Dungeon Builder
+# Working on Minos
 
-Dungeon Builder (repo `invigoro/dm-dungeon-builder`) lets a game master generate a dungeon or draw
-one, and fill it with encounters, traps, puzzles and loot. Only the game master sees it. It's a
-static site for GitHub Pages, and everything runs in the browser.
+Minos (repo `invigoro/dm-dungeon-builder`, served at https://minos.invigoro.me/) lets a game master
+generate a dungeon or draw one, and fill it with encounters, traps, puzzles and loot. Only the game
+master sees it. It's a static site for GitHub Pages, and everything runs in the browser.
 
-**The repository is private** until the site is mostly ready to publish. Tim will decide when, and
-choose the name and subdomain then, so don't raise them before.
-
-The name is a placeholder until then. It's in `src/kit/site.ts`, `index.html`,
+It was called Dungeon Builder until it went live. The name is in `src/kit/site.ts`, `index.html`,
 `package.json`, the README and docs/PLAN.md. Never put it in storage keys, database names or link
-formats, so that a new name loses nobody's dungeons.
+formats, so that another name would lose nobody's dungeons.
 
 ## Before starting
 
@@ -151,8 +148,7 @@ really made. After changing either, open one on the live site too.
 ## Committing and pushing
 
 - **Commit and push to `main` without asking** whenever a coherent, tested step is done (not every
-  edit). While the repository is private, a push only tests and builds. Once it's public, pushing to
-  `main` deploys the site.
+  edit). Pushing to `main` deploys the live site.
 - **Before each commit**, run `npm test` and `npm run build` (what CI runs) and make sure both pass.
   Never chain a commit after a pipe such as `vitest | grep`, because the pipeline takes grep's exit
   status and a red run can slip through.
@@ -174,8 +170,7 @@ really made. After changing either, open one on the live site too.
     protocol's `Emulation.setDeviceMetricsOverride`, not `--window-size`.
   - Headless pages don't have focus. Turn on `Emulation.setFocusEmulationEnabled` for any test of
     focus, typing or Escape.
-- The `gh` CLI isn't installed. To watch a deploy once the repository is public, poll the GitHub API
-  with curl
+- The `gh` CLI isn't installed. To watch a deploy, poll the GitHub API with curl
   (`https://api.github.com/repos/invigoro/dm-dungeon-builder/actions/runs?per_page=1&branch=main`),
   then check the live site's `assets/index-*.js` name against `dist/index.html`.
 

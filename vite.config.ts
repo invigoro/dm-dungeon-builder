@@ -3,7 +3,7 @@ import react from '@vitejs/plugin-react';
 import { defineConfig } from 'vite';
 
 export default defineConfig({
-  // Relative asset URLs, so the same build works at a domain of its own, at
+  // Relative asset URLs, so the same build works at minos.invigoro.me, at
   // invigoro.github.io/dm-dungeon-builder/, or under `vite preview`.
   base: './',
   plugins: [react()],
