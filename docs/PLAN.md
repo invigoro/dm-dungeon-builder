@@ -14,10 +14,10 @@ changes two things:
 
 The site must be static, hosted on GitHub Pages, and everything runs in the browser.
 
-**Current phase:** Phases 0 to 5 are done: a dungeon of several levels can be generated or drawn by
-hand, joined by stairs, filled with encounters, traps and loot for a party, looked over for mistakes,
-and kept. Phase 6 is under way. The site went live as Minos, at https://minos.invigoro.me/, on
-2026-12-30.
+**Current phase:** Phases 0 to 6 are done: a dungeon of several levels can be generated or drawn by
+hand, joined by stairs, filled with encounters, traps and loot for a party under either of D&D's
+editions or for another game, looked over for mistakes, and kept. The site went live as Minos, at
+https://minos.invigoro.me/, on 2026-12-30. Phase 7 is next, and hasn't been started.
 
 ## What was asked for, and where it is
 
@@ -208,8 +208,8 @@ solid rock, so that filling in the floor under one never loses what was written.
   - **Encounter:** creatures and how many, what they're doing, and how hard it is, which is worked out
     unless the game master says.
   - **Trap:** how it's noticed, how it's disarmed, what sets it off, and what it does.
-  - **Challenge:** what stands in the way, and ways past it with their DCs. For now a DC is any few
-    words, so it suits any game.
+  - **Challenge:** what stands in the way, and ways past it with their DCs. A DC is any few words, so
+    it suits any game.
   - **Loot:** a list of items, and what guards or hides it.
   - **Way between levels:** what it is, and [where it leads](#levels). An arrow on it says up or down.
   - **Puzzle and inscription:** see below.
@@ -257,16 +257,16 @@ depends on it.
 - **Any item can be locked,** changed or rerolled alone.
 - **Custom loot:** write an item straight into a pin, or keep it in **Your items** to use again.
 - **Custom tables:** rows with weights, dice (`2d6 gp`), and other tables inside them (`1d4 [Gems]`). A
-  table can be used alone, or mixed into the random loot. A list can be pasted in, one thing to a line.
-- **They belong to no one dungeon.** They're kept beside the dungeons, in a database of their own, and
-  go in the file that all the dungeons are exported to. A pin has its own copy of what was rolled. Undo
-  doesn't reach them, as it's one dungeon's.
+  table can be used alone, or mixed into the random loot. They're one of the two sorts of the game
+  master's [own lists](#your-own-lists).
+- **They belong to no one dungeon.** They're kept beside the dungeons, in a database of their own. A
+  pin has its own copy of what was rolled. Undo doesn't reach them, as it's one dungeon's.
 - **A tally** shows the gold and magic items on each level, and in the whole dungeon.
 
 ## Rules
 
 Each dungeon says which rules it's for: **D&D 2014**, **D&D 2024**, or **another game**. Phase 5
-built the first, and Phase 6 adds the rest. New dungeons will start with whichever was used last.
+built the first, and Phase 6 the rest. New dungeons start with whichever was used last.
 
 The rules decide only four things: the creatures and magic items on offer, how an encounter's
 difficulty is worked out, which numbers a pin asks for (CR, XP, DC), and what money is called. The
@@ -284,16 +284,29 @@ map, its generated shape, rooms, pins and levels are the same for any game.
 ### Changing a dungeon's rules
 
 - What's already there stays, and anything new comes from the new rules.
-- The page then lists each creature and item the new rules have under the same name, to swap one at
-  a time or all at once, and those they don't have, to keep or replace. Undo puts it all back.
+- The page then lists each creature and item that the new rules call something else, to swap one at a
+  time or all at once, and those they don't have, to replace or leave. Undo puts it all back.
+- Whatever has the same name in both isn't listed, as there's nothing about it to change: the two
+  editions agree about how dangerous every creature they share is. They disagree about how rare one
+  item is, so that's listed.
+- A swap changes only names (and that item's worth), so changing back and swapping again gives exactly
+  what was there.
+- A replacement is as dangerous as what it's for, and of the same sort: people for people. If
+  creatures come only from the game master's lists, one encounter from those takes the place of all
+  that go.
+- Something with no new name that's on one of the game master's own lists is there on purpose, so it
+  isn't listed.
 
 ### Another game
 
 - No D&D creatures, magic items, CR or XP appear anywhere. Encounters and loot come only from the
   game master's own lists.
-- A trap's or challenge's difficulty is a line of text rather than a DC.
+- A trap's or challenge's difficulty is a line of text rather than a DC: "strength, fair".
 - Money has whatever name the game master gives it.
-- With no lists yet, rolling places a pin of the right kind with nothing in it, to fill in.
+- With no lists yet, rolling places a pin of the right kind with nothing in it, to fill in. An
+  encounter still says how hard it's meant to be.
+- The traps, sights, people and hiding places in the presets are used for any game, so D&D's creatures
+  and rules are kept out of their words.
 
 ### Your own lists
 
@@ -304,13 +317,16 @@ and items, or instead of them.
 - **Quick to make:** paste one to a line, and it works. Nothing else is needed.
 - **More, if it's wanted:** how dangerous it is (low, moderate or high), how many appear, its value,
   how often it comes up, which presets it suits, and a note such as a page number. These can be
-  typed, or come from a spreadsheet saved as CSV.
+  typed, or come from a spreadsheet: its cells pasted, or saved as CSV. With headings, its columns can
+  be in any order.
 - **With D&D's rules,** a creature can have a CR, so its encounters are measured like any other.
-- **Kept in the browser** by name, exported and imported as files. A dungeon's file carries the
-  lists it uses, so it still rolls in another browser.
+- **For every dungeon, or one:** each list says whether it's used in every dungeon, and any dungeon
+  can say otherwise. A D&D dungeon can also take creatures, or loot, from nowhere else.
+- **Kept in the browser** by name. The file of all the dungeons has them all, and one dungeon's file
+  carries the lists it uses, so it still rolls in another browser. There, they're used in that dungeon
+  and no other.
 
-The [custom tables](#loot) from Phase 5 are lists of loot too, so Phase 6 builds on them rather than
-beside them.
+The [custom tables](#loot) from Phase 5 are the lists of loot, so both sorts work alike.
 
 ### What D&D's free rules hold
 
@@ -363,7 +379,7 @@ edition" or "5E compatible".
 - **The page always says** whether the dungeon is saved. Daedalus lets a failed save pass quietly,
   but losing weeks of notes would be much worse than losing a puzzle.
 - **To a file:** one dungeon or all of them, exported and imported. This is the real backup, as
-  browsers can clear what sites store. The file of all of them has the loot tables too.
+  browsers can clear what sites store. Either has the game master's [lists](#your-own-lists) too.
 - **The address** holds only the dungeon's id (`#d=…`), not the dungeon, which would be too long.
 - **Share a link** (Phase 8) packs a small dungeon into a link, for another game master. It says when one is
   too long, and offers the file instead.
@@ -431,7 +447,8 @@ src/
     icons.ts · iconNames.ts   • pictures, and what they're called
     storage.ts                • small things kept in the browser
     site.ts · route.ts        • the site's name; what an address opens
-    library.ts · files.ts     • saved dungeons and loot tables, in IndexedDB; files to download
+    library.ts · files.ts     • saved dungeons and lists, in IndexedDB; files to download
+    csv.ts · plural.ts        • tables pasted or in a file; what several of something are called
   engine/                     plain TypeScript: no React, no DOM
     topology/                 • square and hex
     dungeon.ts · read.ts      • the dungeon, and reading one from untrusted data
@@ -444,25 +461,31 @@ src/
     find.ts · check.ts        • searching rooms and pins; the dungeon check
     generate/                 • a file for each step, and each layout; what must hold of a level
     rules.ts                  • what's asked of a set of rules
-    stock/                    • filling a level: what goes where, encounters, and the settings
+    stock/                    • filling a level: what goes where, encounters, and the settings; the
+                                game master's own lists of creatures; changing a dungeon's rules
     loot/                     • finding loot, the game master's tables, dice, money and the tally
   presets/                    • a file for each preset, and the list of them
     contents/                 • what each is filled with, loaded apart from the page
-  rules/                      • the sets of rules, loaded only when needed; later, your own lists
+  rules/                      • the sets of rules, loaded only when needed
     dnd.ts · ways.ts          • what both editions share; what particular creatures might be doing
-    dnd-2014/                 • its creatures, magic items, and which creatures are found together
+    dnd-2014/ · dnd-2024/     • each edition's creatures, magic items, and which are found together
+    renamed.ts                • what goes by another name in the other edition
+    other.ts                  • another game: its money, and words in place of numbers
   sisters/                    • links to Daedalus and Stele, made and read
   test/                       • what the tests share
   ui/
     App.tsx                   • the page the address holds
     Home.tsx · Site.tsx       • the home page and its frame
     NewDungeon.tsx · YourDungeons.tsx · OpenDungeon.tsx   • starting, listing and opening dungeons
-    LootTables.tsx · tables.ts   • the game master's loot tables; keeping them, for every page
+    OwnLists.tsx · lists.ts   • the game master's own lists, of either sort; keeping them, for every page
+    CreatureLists.tsx · rosters.ts · LootTables.tsx · tables.ts   • what's particular to each sort
+    carrying.ts               • files, with the lists that a dungeon uses
     useSupplies.ts            • the rules, and what the presets are filled with, once they've loaded
-    SizePicker.tsx · PartyFields.tsx   • how big a level is; who it's for
+    SizePicker.tsx · PartyFields.tsx · RulesFields.tsx   • how big a level is; who and what it's for
     Rows.tsx · Slider.tsx     • a list written a line at a time; a setting
     IconPicker.tsx · IconCredit.tsx   • choosing a picture; naming its maker
-    editor/                   • the map, levels, pins, tools, generating, filling, side panel and saving
+    editor/                   • the map, levels, pins, tools, generating, filling, changing the rules,
+                                side panel and saving
 ```
 
 ## Milestones
@@ -540,10 +563,9 @@ Daedalus's, with their tests. The site has a placeholder home page. It isn't liv
 - *Not checked:* nobody has run one at a table yet, which is the real test of "that night".
 - *Changed from the plan:* a magic item's worth is from SRD 5.2.1 rather than made up. What a preset is
   filled with is a file of its own. Pins have locks of their own only while they're as they were made up.
-  One dungeon's file doesn't carry the loot tables, as it holds copies of what was rolled; carrying them
-  is part of Phase 6, with the other lists.
+  One dungeon's file didn't carry the loot tables until Phase 6.
 
-**Phase 6: Choose the rules.**
+**Phase 6: Choose the rules.** *(done; see below for what changed)*
 - D&D 2024's creatures, magic items and item values, and which of them suit each preset so far.
 - Another game: no D&D anywhere, its own word for money, and plain text for difficulty.
 - The game master's own lists of creatures, encounters and loot: pasted, typed or from CSV, used
@@ -552,6 +574,20 @@ Daedalus's, with their tests. The site has a placeholder home page. It isn't liv
 - *Done when* one dungeon can be stocked under 2014, changed to 2024 and back with nothing lost; and
   a dungeon for a game that isn't D&D can be stocked from two pasted lists, with no D&D words left
   on the page.
+- *Checked:* dungeons of every preset, at four levels of party, go from each edition to the other and
+  back, and are exactly what they were. Encounters come out as hard as they're asked to be under both
+  editions, and every preset's filled from 2024's creatures as it was from 2014's. In Chrome, on a
+  computer and at a phone's width, a dungeon for another game was filled from two pasted lists, and its
+  page had no D&D words on it but the names of the editions in the choice of rules. Its file was taken
+  to a fresh browser and filled again there from the lists in it. A dungeon of ten 100 by 100 levels
+  takes a hundredth of a second to look over for what's from the old rules.
+- *Not checked:* the lists that other games' players really have. A pasted list is read by guessing
+  what each part is, so some will need putting right by hand.
+- *Changed from the plan:* what has the same name in both editions isn't listed when the rules change,
+  as there's nothing to swap. Leaving things as they are is for all of them at once. Prices, traps and
+  tests stay as they were written when a dungeon goes to another game, and rerolling replaces them. The
+  credit for D&D's documents is at the foot of the home page whatever the rules, as the site holds
+  material from both.
 
 **Phase 7: More places.**
 - The other ten presets, each stocked for both editions, and presets of the game master's own.

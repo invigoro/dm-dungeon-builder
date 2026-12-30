@@ -60,22 +60,26 @@ docs/PLAN.md has the full layout, and marks what exists. The rules behind it:
      `src/presets/index.ts`.
   2. Write what it's filled with in `src/presets/contents/<id>.ts`, and a line in the `index.ts` there.
      `common.ts` has what suits several.
-  3. Add its id to the bands of creatures that suit it, in `src/rules/dnd-2014/bands.ts`. A test says if
-     any party would find too little.
+  3. Add its id to the bands of creatures that suit it, in both editions' `bands.ts`
+     (`src/rules/dnd-2014/` and `dnd-2024/`). A test for each says if any party would find too little.
+     Another game uses the contents too, so none of D&D's creatures or rules may be named there: a test looks.
   4. Look at several seeds of it in a browser, in squares and in hexes, and read what's in the rooms.
 - **What must hold of a generated level** is in `engine/generate/check.ts`, and every seed is tested
   against it. Add to it when a generator gains something that could go wrong.
 - **Rules are data too.** The engine never assumes D&D: creatures, items, difficulty and the words
   for them come from the dungeon's rules (2014, 2024 or another game). `engine/rules.ts` says what it
   asks of them, and `src/rules/` has each set. A pin keeps its own copy of what's put in it, so changing
-  the rules never changes what's already placed.
+  the rules never changes what's already placed. `engine/stock/changeover.ts` finds what's still from the
+  old ones, and `src/rules/renamed.ts` says what each edition calls the other's.
 - **The rules and contents load apart from the page,** through `supplies()` in `src/rules/index.ts`.
   Import only their types anywhere else, or they all end up in the page's first file.
 - **What's made up is marked** (`pin.made`), and only that is replaced when a level's filled again. Every
   edit that changes a pin takes the mark off, which makes it the game master's. Never replace a pin
   without it.
-- **Loot tables** belong to no one dungeon, so they're outside the engine's edits and undo.
-  `src/ui/tables.ts` keeps them, and is the only thing that writes them.
+- **The game master's own lists,** of creatures (rosters, in the code) and of loot (tables), belong to
+  no one dungeon, so they're outside the engine's edits and undo. `src/ui/rosters.ts` and `tables.ts`
+  keep them, both made by `lists.ts`, and nothing else writes them. Which of them a dungeon uses is the
+  dungeon's (`lists` and `own`), so undo does cover that.
 - **Pins** (`engine/pins.ts`): what each kind has is in `BLANK`, and lists' lines in `ROWS`. The reader,
   search and copying all work from those, so a new field needs only a place there, a limit in `LIMITS`
   if it's long, and a box in `PinPanel.tsx`. A field that holds a link goes in `LINKS`, or an unsafe one
@@ -144,6 +148,10 @@ really made. After changing either, open one on the live site too.
   only for one pinned result.
 - The page picks its own random seeds, so a page test that generates may only expect what's true of
   every level. Repeat a new one 50 times (`{ repeats: 50 }`) before trusting it.
+- Rules load when they're first asked for, which can take longer than a page test waits. Import the ones
+  it changes to at its top (`import '../../rules/dnd-2024'`), as `Changeover.test.tsx` does.
+- A page test that changes a list has to save the lists before it forgets them (`rosters.save()`), or
+  the next test gets them.
 
 ## Committing and pushing
 

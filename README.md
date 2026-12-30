@@ -7,8 +7,9 @@ had Daedalus build the Labyrinth.
 
 **Live site:** https://minos.invigoro.me/
 
-It has the creatures and magic items of D&D's free 2014 rules. For another game, everything can be
-written by hand. [docs/PLAN.md](docs/PLAN.md) says what's coming, and in what order.
+It has the creatures and magic items of D&D's free rules, for 2014 and for 2024. For any other game, it
+fills a dungeon from lists of your own. [docs/PLAN.md](docs/PLAN.md) says what's coming, and in what
+order.
 
 ## Using it
 
@@ -18,6 +19,9 @@ written by hand. [docs/PLAN.md](docs/PLAN.md) says what's coming, and in what or
 - **Fill it** for a party of any size and level, in one click: encounters, traps, things in the way,
   people, sights and loot, to suit each room. The room furthest in has a hard fight and the best loot.
   Settings say how much there is of each, and how dangerous it is.
+- **Choose the rules:** D&D 2014, D&D 2024, or another game, which has no D&D in it and calls its money
+  whatever you say. A dungeon can change to others later. It lists what goes by another name there, to
+  swap one at a time or all at once, and what isn't there at all, to replace or leave.
 - **Reroll it** until it suits: the whole level, one room, an area you drag across, or only its doors
   and ground or its names. Settings change how crowded it is, how many loops and doors it has, and
   more. Every room can always be reached from the way in. What's in the rooms can be rerolled too, for
@@ -37,9 +41,13 @@ written by hand. [docs/PLAN.md](docs/PLAN.md) says what's coming, and in what or
   ladder, a shaft, a trapdoor or a portal instead, and lead to any level.
 - **See how hard it is:** give an encounter creatures, and it says how hard that is for the party. Those
   from D&D's free rules link to the page they're on.
-- **Write loot tables,** with dice, weights and other tables in them, or paste a list in. Roll on one by
-  itself, or have it mixed into the loot of every dungeon. You can also keep any single thing you like,
-  to turn up again. A tally adds up the gold and magic items.
+- **Use your own lists** of creatures, whole encounters and loot, beside D&D's or instead of them. Type
+  one, paste it in, or bring it from a spreadsheet as a CSV file. Only a name is needed. A line can also
+  say how many there are, how dangerous or valuable, how often it comes up, where it suits, and a page
+  number. Each list can be used in every dungeon or only in some.
+- **Roll on loot tables,** with dice in them, and other tables. Roll on one by itself, or have it mixed
+  into the rest. You can also keep any single thing you like, to turn up again. A tally adds up the
+  money and magic items.
 - **Make its puzzles and inscriptions** in Daedalus and Stele. They open with what you've written
   already in, and you paste their links back into the pin.
 - **Find anything** by searching the rooms and pins, or showing only some kinds.
@@ -51,7 +59,7 @@ written by hand. [docs/PLAN.md](docs/PLAN.md) says what's coming, and in what or
 
 Dungeons are saved as they're drawn, in the browser they were made in, and nothing is sent anywhere.
 Browsers can clear what sites keep, so export them to a file now and then. The file also moves them to
-another browser, along with your loot tables.
+another browser, along with your lists. One dungeon's file takes the lists it uses with it.
 
 How hard an encounter is, and what magic items are worth, are measured by the free 2024 rules, as the
 2014 ones don't say. The traps, treasure and everything else were written for this site.

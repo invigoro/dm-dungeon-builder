@@ -54,6 +54,9 @@ Neither document says any of this, and none of it is taken from another book:
 - how much loot there is, and how rare its magic items are, at each level (`src/rules/dnd.ts`)
 - the traps, obstacles, sights, people, inscriptions, hiding places and ordinary treasure in each
   preset (`src/presets/contents/`)
+- the words for how hard something is in a game that isn't D&D (`src/rules/other.ts`)
+
+A dungeon for another game has only what's in this list, and what's on the game master's own lists.
 
 ## Pictures
 
