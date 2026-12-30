@@ -23,6 +23,8 @@ afterEach(() => {
 
 const go = (hash: string) =>
   act(async () => {
+    // A link that's just been clicked may have gone there already, and then nothing more would be said.
+    if (window.location.hash === hash) return;
     window.location.hash = hash;
     // jsdom says the address has changed a moment later.
     await new Promise((resolve) => window.addEventListener('hashchange', resolve, { once: true }));
