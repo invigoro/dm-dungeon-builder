@@ -5,6 +5,7 @@
  * Nothing here is ever changed in place: every edit (edit.ts) makes a new dungeon that shares
  * whatever it didn't touch, which is what makes undoing cheap.
  */
+import type { Settings } from './generate/settings';
 import { gridOf } from './topology/grid';
 import type { GridKind } from './topology/topology';
 
@@ -32,6 +33,8 @@ export interface Room {
   readAloud: string;
   /** What only the game master sees. */
   notes: string;
+  /** Set while the room says only what the generator gave it, so there's nothing to lose in it. */
+  made?: true;
 }
 
 export interface Level {
@@ -50,6 +53,12 @@ export interface Level {
   roomAt: Uint16Array;
   /** The rooms in the order they're numbered: the first is room 1. */
   rooms: readonly Room[];
+  /** 1 for each cell that rerolling leaves alone, open or solid. Anything changed by hand is. */
+  locked: Uint8Array;
+  /** The cell the level's entered at, or -1. */
+  wayIn: number;
+  /** What it was last generated as, or null if it never has been: a preset's id, and its settings. */
+  recipe: { preset: string; settings: Partial<Settings> } | null;
 }
 
 export interface Dungeon {
@@ -93,6 +102,9 @@ export function newLevel(kind: GridKind, width: number, height: number, name = '
     edges: new Uint8Array(grid.edges),
     roomAt: new Uint16Array(grid.cells),
     rooms: [],
+    locked: new Uint8Array(grid.cells),
+    wayIn: -1,
+    recipe: null,
   };
 }
 
@@ -114,4 +126,4 @@ export function cellsOf(level: Level, id: number): number[] {
 }
 
 /** Whether a room says anything worth keeping. */
-export const isWritten = (room: Room) => [room.name, room.readAloud, room.notes].some((text) => text.trim() !== '');
+export const isWritten = (room: Room) => !room.made && [room.name, room.readAloud, room.notes].some((text) => text.trim() !== '');

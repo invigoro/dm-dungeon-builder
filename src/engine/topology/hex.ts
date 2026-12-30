@@ -70,6 +70,22 @@ export const hex: Topology = {
   },
   // A hexagon, dragged from its middle outwards, as rectangles are ragged on hexes.
   inBlock: (from, to, cell) => steps(from, cell) <= steps(from, to),
+  // A hexagon, drawn out into a longer one when it's wider than it's tall, or the other way about.
+  footprint: ([column, row], width, height) => {
+    const around = Math.floor((Math.min(width, height) - 1) / 2);
+    const found = new Map<string, readonly [number, number]>();
+    for (let along = 0; along <= Math.abs(width - height); along++) {
+      const [c, r] = width > height ? [column + around + along, row + around] : [column + around, row + around + along];
+      for (let down = -around; down <= around; down++) {
+        for (let over = -around - 1; over <= around + 1; over++) {
+          const each = [c + over, r + down] as const;
+          if (steps([c, r], each) <= around) found.set(each.join(), each);
+        }
+      }
+    }
+    return [...found.values()];
+  },
+  straight: false,
   // Two rows of hexes, by the lines round one and the upright between two of the next row.
   tile: {
     width: CELL,

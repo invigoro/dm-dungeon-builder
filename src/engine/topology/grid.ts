@@ -43,6 +43,8 @@ export interface Grid {
   nearestSide(cell: number, point: Point): { side: number; distance: number; next: number };
   /** The cells in a block dragged from one cell to another. */
   block(from: number, to: number): number[];
+  /** The cells of a plain room about so many across and down, its top left near a column and row; or null if it isn't all on the map. */
+  footprint(column: number, row: number, width: number, height: number): number[] | null;
 }
 
 /** How far a point is from a line between two others. */
@@ -117,6 +119,10 @@ export function createGrid(kind: GridKind, width: number, height: number): Grid 
       const found: number[] = [];
       for (let at = 0; at < cells; at++) if (topology.inBlock(start, end, place(at))) found.push(at);
       return found;
+    },
+    footprint: (column, row, width, height) => {
+      const found = topology.footprint([column, row], width, height).map(([column, row]) => cell(column, row));
+      return found.includes(-1) ? null : found;
     },
   };
 }

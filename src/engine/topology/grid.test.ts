@@ -141,6 +141,23 @@ describe('blocks', () => {
   });
 });
 
+describe('plain rooms', () => {
+  it('are rectangles in squares', () => {
+    const grid = createGrid('square', 8, 8);
+    expect(grid.footprint(2, 1, 3, 2)).toEqual([10, 11, 12, 18, 19, 20]);
+    expect(grid.footprint(6, 1, 3, 2)).toBeNull();
+  });
+
+  it('are hexagons in hexes, drawn out when they’re longer one way', () => {
+    const grid = createGrid('hex', 12, 12);
+    const sorted = (cells: number[] | null) => [...cells!].sort((a, b) => a - b);
+    expect(sorted(grid.footprint(2, 2, 5, 5))).toEqual(grid.block(grid.cell(4, 4), grid.cell(6, 4)));
+    expect(grid.footprint(2, 2, 8, 3)).toHaveLength(7 + 5 * 3);
+    expect(new Set(grid.footprint(2, 2, 3, 8)!.map((cell) => grid.place(cell)[1])).size).toBe(8);
+    expect(grid.footprint(9, 9, 5, 5)).toBeNull();
+  });
+});
+
 describe('gridOf', () => {
   it('keeps the last grid, and makes another when the size or kind changes', () => {
     const grid = gridOf({ kind: 'square', width: 5, height: 5 });

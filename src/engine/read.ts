@@ -4,6 +4,7 @@
  * add up gives null, rather than one with something quietly missing.
  */
 import { EDGES, GROUNDS, isId, LARGEST, LONGEST, MOST_LEVELS, MOST_ROOMS, NONE, RULES, SMALLEST, SOLID, type Dungeon, type Level, type Room, type Rules } from './dungeon';
+import { readSettings } from './generate/settings';
 import { gridOf } from './topology/grid';
 import { GRID_KINDS, type GridKind } from './topology/topology';
 
@@ -46,7 +47,7 @@ export function writeDungeon(dungeon: Dungeon): unknown {
     id: dungeon.id,
     title: dungeon.title,
     rules: dungeon.rules,
-    levels: dungeon.levels.map(({ id, name, kind, width, height, scale, ground, edges, roomAt, rooms }) => ({
+    levels: dungeon.levels.map(({ id, name, kind, width, height, scale, ground, edges, roomAt, rooms, locked, wayIn, recipe }) => ({
       id,
       name,
       kind,
@@ -59,6 +60,9 @@ export function writeDungeon(dungeon: Dungeon): unknown {
       edges: packRuns(edges),
       roomAt: packRuns(roomAt),
       rooms,
+      locked: packRuns(locked),
+      wayIn,
+      recipe,
     })),
   };
 }
@@ -96,6 +100,7 @@ function readRooms(data: unknown): Room[] {
       name: text(input.name, LONGEST.name),
       readAloud: text(input.readAloud, LONGEST.readAloud),
       notes: text(input.notes, LONGEST.notes),
+      ...(input.made === true && { made: true as const }),
     });
   }
   return rooms;
@@ -111,12 +116,16 @@ function readLevel(data: unknown): Level | null {
   const ground = named(input.ground, input.grounds, grid.cells, GROUNDS, GROUNDS.indexOf('floor'));
   const edges = named(input.edges, input.onEdges, grid.edges, EDGES, EDGES.indexOf('wall'));
   const roomAt = unpackRuns(input.roomAt, grid.cells, 0x10000);
-  if (!ground || !edges || !roomAt) return null;
+  // A level saved before anything could be generated was all drawn by hand, so it's all kept.
+  const locked = input.locked === undefined ? ground?.map((ground) => Number(ground !== SOLID)) : unpackRuns(input.locked, grid.cells, 2);
+  if (!ground || !edges || !roomAt || !locked) return null;
 
   const rooms = readRooms(input.rooms);
   const ids = new Set(rooms.map((room) => room.id));
   const scale = fieldsOf(input.scale);
   const length = scale?.length;
+  const wayIn = Number.isInteger(input.wayIn) ? (input.wayIn as number) : -1;
+  const recipe = fieldsOf(input.recipe);
   return {
     id: input.id,
     name: text(input.name, LONGEST.name),
@@ -136,6 +145,9 @@ function readLevel(data: unknown): Level | null {
     }),
     roomAt: Uint16Array.from(roomAt, (room, cell) => (ground[cell] !== SOLID && ids.has(room) ? room : 0)),
     rooms,
+    locked: Uint8Array.from(locked),
+    wayIn: wayIn >= 0 && wayIn < grid.cells && ground[wayIn] !== SOLID ? wayIn : -1,
+    recipe: recipe && isId(recipe.preset) ? { preset: recipe.preset, settings: readSettings(recipe.settings) } : null,
   };
 }
 

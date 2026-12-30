@@ -36,6 +36,10 @@ export interface Topology {
   at(point: Point): readonly [column: number, row: number];
   /** Whether a cell is in the block dragged from one cell to another. */
   inBlock(from: readonly [number, number], to: readonly [number, number], cell: readonly [number, number]): boolean;
+  /** The cells of a plain room about so many across and down, with its top left near a cell. They may be off the map. */
+  footprint(at: readonly [number, number], width: number, height: number): (readonly [column: number, row: number])[];
+  /** Whether rectangles fit together with straight sides, so that a building can be split into them. */
+  straight: boolean;
   /** A piece of the grid's lines that repeats across the whole map, for drawing them as a pattern. */
   tile: { width: number; height: number; lines: string };
 }

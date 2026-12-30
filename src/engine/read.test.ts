@@ -111,4 +111,27 @@ describe.each(GRID_KINDS)('a saved dungeon of %s cells', (kind) => {
     expect([...read.ground.slice(0, 4)]).toEqual([groundCode('lava'), groundCode('lava'), groundCode('floor'), groundCode('solid')]);
     expect([read.edges[0], read.edges[edges / cells]].map((edge) => EDGES[edge])).toEqual(['archway', 'wall']);
   });
+
+  it('keeps what’s locked, the way in, and what a level was generated as', () => {
+    const { kind: _, ...rest } = example(kind).levels[0];
+    const level = { ...rest, kind, locked: rest.ground.map((__, cell) => cell % 2), wayIn: rest.ground.findIndex((ground) => ground !== 0), recipe: { preset: 'cave', settings: { crowded: 70 } } };
+    const dungeon = { ...example(kind), levels: [level] };
+    expect(readDungeon(JSON.parse(JSON.stringify(writeDungeon(dungeon))))).toEqual(dungeon);
+
+    const data = saved(dungeon);
+    Object.assign(data.levels[0], { wayIn: 1e6, recipe: { preset: '../up', settings: {} } });
+    expect(readDungeon(data)!.levels[0]).toMatchObject({ wayIn: -1, recipe: null });
+    Object.assign(data.levels[0], { wayIn: level.ground.indexOf(0), recipe: { preset: 'cave', settings: { crowded: 900, colour: 'red' } } });
+    expect(readDungeon(data)!.levels[0]).toMatchObject({ wayIn: -1, recipe: { preset: 'cave', settings: { crowded: 100 } } });
+    Object.assign(data.levels[0], { locked: '3*4' });
+    expect(readDungeon(data)).toBeNull();
+  });
+
+  it('locks everything drawn in a level saved before there was anything to generate', () => {
+    const data = saved(example(kind));
+    for (const field of ['locked', 'wayIn', 'recipe']) delete (data.levels[0] as Record<string, unknown>)[field];
+    const [level] = readDungeon(data)!.levels;
+    expect([...level.locked]).toEqual([...level.ground].map((ground) => Number(ground !== 0)));
+    expect(level).toMatchObject({ wayIn: -1, recipe: null });
+  });
 });

@@ -4,9 +4,12 @@
  *
  * Two things always hold afterwards, and `settled` sees to them:
  * - something is on an edge only when both its cells are open, as walls round solid draw themselves
- * - only open cells are in a room
+ * - only open cells are in a room, or the way in
+ *
+ * These are all made by hand, so each also locks what it changes (`byHand`), and rerolling the level
+ * works round it.
  */
-import { edgeCode, EDGES, groundCode, isWritten, LARGEST, MOST_ROOMS, NONE, SMALLEST, SOLID, type Dungeon, type Edge, type Ground, type Level, type Room } from './dungeon';
+import { cellsOf, edgeCode, EDGES, groundCode, isWritten, LARGEST, MOST_ROOMS, NONE, SMALLEST, SOLID, type Dungeon, type Edge, type Ground, type Level, type Room } from './dungeon';
 import { gridOf } from './topology/grid';
 
 const WALL = edgeCode('wall');
@@ -36,6 +39,7 @@ function settled(level: Level, cells: Iterable<number>): void {
   for (const cell of cells) {
     if (level.ground[cell] !== SOLID) continue;
     level.roomAt[cell] = 0;
+    if (level.wayIn === cell) level.wayIn = -1;
     for (let side = 0; side < grid.sides; side++) {
       const edge = grid.edge(cell, side);
       if (edge >= 0) level.edges[edge] = NONE;
@@ -55,12 +59,26 @@ const same = (one: ArrayLike<number>, other: ArrayLike<number>) => {
 /** The changed level, but holding on to each of the old one's arrays that came out the same. */
 function finished(before: Level, after: Level): Level {
   const result = { ...after, rooms: keptRooms(after.rooms, after.roomAt) };
-  let changed = result.rooms !== before.rooms;
+  let changed = result.rooms !== before.rooms || result.wayIn !== before.wayIn;
   for (const part of ['ground', 'edges', 'roomAt'] as const) {
     if (same(before[part], after[part])) Object.assign(result, { [part]: before[part] });
     else changed = true;
   }
   return changed ? result : before;
+}
+
+/** The changed level with the cells that were changed locked, and the whole of any room they're in. */
+function byHand(before: Level, after: Level, cells: Iterable<number>): Level {
+  if (after === before) return before;
+  const locked = after.locked.slice();
+  const rooms = new Set<number>();
+  for (const cell of cells) {
+    locked[cell] = 1;
+    rooms.add(before.roomAt[cell]).add(after.roomAt[cell]);
+  }
+  rooms.delete(0);
+  if (rooms.size > 0) after.roomAt.forEach((room, cell) => rooms.has(room) && (locked[cell] = 1));
+  return same(locked, after.locked) ? after : { ...after, locked };
 }
 
 /** Puts ground in some cells. Solid ground fills them in. */
@@ -69,7 +87,7 @@ export function paint(level: Level, cells: readonly number[], ground: Ground): L
   const code = groundCode(ground);
   for (const cell of cells) next.ground[cell] = code;
   settled(next, cells);
-  return finished(level, next);
+  return byHand(level, finished(level, next), cells);
 }
 
 export interface BlockOptions {
@@ -98,7 +116,7 @@ export function drawBlock(level: Level, cells: readonly number[], { ground, wall
     }
   }
   settled(next, cells);
-  const drawn = finished(level, next);
+  const drawn = byHand(level, finished(level, next), cells);
   return room && code !== SOLID ? addRoom(drawn, cells) : drawn;
 }
 
@@ -107,11 +125,14 @@ export function setEdges(level: Level, edges: readonly number[], edge: Edge): Le
   const grid = gridOf(level);
   const next = { ...level, edges: level.edges.slice() };
   const code = EDGES.indexOf(edge);
+  const beside: number[] = [];
   for (const each of edges) {
     const { cell, other } = grid.edgeAt(each);
-    if (other >= 0 && level.ground[cell] !== SOLID && level.ground[other] !== SOLID) next.edges[each] = code;
+    if (other < 0 || level.ground[cell] === SOLID || level.ground[other] === SOLID || next.edges[each] === code) continue;
+    next.edges[each] = code;
+    beside.push(cell, other);
   }
-  return finished(level, next);
+  return byHand(level, finished(level, next), beside);
 }
 
 /** Makes a room of some cells, taking them from any they were in. Its id is `newRoomId`’s. */
@@ -121,7 +142,7 @@ export function addRoom(level: Level, cells: readonly number[]): Level {
   const id = newRoomId(level);
   const roomAt = level.roomAt.slice();
   for (const cell of open) roomAt[cell] = id;
-  return { ...level, roomAt, rooms: [...keptRooms(level.rooms, roomAt), { id, name: '', readAloud: '', notes: '' }] };
+  return byHand(level, { ...level, roomAt, rooms: [...keptRooms(level.rooms, roomAt), { id, name: '', readAloud: '', notes: '' }] }, open);
 }
 
 /** The id the next room on a level gets: the lowest that's free, so that ids never outgrow `roomAt`. */
@@ -136,21 +157,24 @@ export function newRoomId(level: Level): number {
 export function assignRoom(level: Level, cells: readonly number[], id: number): Level {
   if (id !== 0 && !level.rooms.some((room) => room.id === id)) return level;
   const roomAt = level.roomAt.slice();
-  for (const cell of cells) if (level.ground[cell] !== SOLID) roomAt[cell] = id;
-  return finished(level, { ...level, roomAt });
+  const open = cells.filter((cell) => level.ground[cell] !== SOLID);
+  for (const cell of open) roomAt[cell] = id;
+  return byHand(level, finished(level, { ...level, roomAt }), open);
 }
 
 /** Changes what a room says. */
 export function writeRoom(level: Level, id: number, change: Partial<Omit<Room, 'id'>>): Level {
   const room = level.rooms.find((room) => room.id === id);
   if (!room || Object.entries(change).every(([key, value]) => room[key as keyof Room] === value)) return level;
-  return { ...level, rooms: level.rooms.map((each) => (each === room ? { ...room, ...change } : each)) };
+  const { made: _, ...rest } = room;
+  return byHand(level, { ...level, rooms: level.rooms.map((each) => (each === room ? { ...rest, ...change } : each)) }, cellsOf(level, id));
 }
 
 /** Takes a room off the list. Its cells stay open. */
 export function removeRoom(level: Level, id: number): Level {
   if (!level.rooms.some((room) => room.id === id)) return level;
-  return { ...level, rooms: level.rooms.filter((room) => room.id !== id), roomAt: level.roomAt.map((room) => (room === id ? 0 : room)) };
+  const next = { ...level, rooms: level.rooms.filter((room) => room.id !== id), roomAt: level.roomAt.map((room) => (room === id ? 0 : room)) };
+  return byHand(level, next, cellsOf(level, id));
 }
 
 /** Gives a room another number, moving those between along by one. */
@@ -161,6 +185,19 @@ export function renumberRoom(level: Level, id: number, number: number): Level {
   const rooms = level.rooms.filter((room) => room.id !== id);
   rooms.splice(to, 0, level.rooms[from]);
   return { ...level, rooms };
+}
+
+/** Locks cells, so that rerolling leaves them alone, or lets them go. */
+export function lock(level: Level, cells: readonly number[], locked: boolean): Level {
+  const next = level.locked.slice();
+  for (const cell of cells) next[cell] = Number(locked);
+  return same(next, level.locked) ? level : { ...level, locked: next };
+}
+
+/** Makes a cell the way in, or, with -1, leaves the level without one. Only that cell is locked, as nothing round it has changed. */
+export function setWayIn(level: Level, cell: number): Level {
+  if (cell === level.wayIn || (cell >= 0 && level.ground[cell] === SOLID)) return level;
+  return cell < 0 ? { ...level, wayIn: -1 } : { ...lock(level, [cell], true), wayIn: cell };
 }
 
 /** Changes a level's size, from its right and bottom edges. Whatever no longer fits is lost. */
@@ -175,12 +212,16 @@ export function resize(level: Level, width: number, height: number): Level {
     ground: new Uint8Array(after.cells),
     edges: new Uint8Array(after.edges),
     roomAt: new Uint16Array(after.cells),
+    locked: new Uint8Array(after.cells),
+    wayIn: -1,
   };
   for (let cell = 0; cell < after.cells; cell++) {
     const old = before.cell(...after.place(cell));
     if (old < 0) continue;
     next.ground[cell] = level.ground[old];
     next.roomAt[cell] = level.roomAt[old];
+    next.locked[cell] = level.locked[old];
+    if (old === level.wayIn) next.wayIn = cell;
     for (let side = 0; side < after.sides / 2; side++) {
       const [edge, was] = [after.edge(cell, side), before.edge(old, side)];
       if (edge >= 0 && was >= 0) next.edges[edge] = level.edges[was];

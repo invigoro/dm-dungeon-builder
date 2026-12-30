@@ -28,5 +28,7 @@ export const square: Topology = {
   at: ({ x, y }) => [Math.floor(x / CELL), Math.floor(y / CELL)],
   // A rectangle, dragged from corner to corner.
   inBlock: ([x1, y1], [x2, y2], [x, y]) => between(x, x1, x2) && between(y, y1, y2),
+  footprint: ([column, row], width, height) => Array.from({ length: width * height }, (_, i) => [column + (i % width), row + Math.floor(i / width)] as const),
+  straight: true,
   tile: { width: CELL, height: CELL, lines: `M0 0H${CELL}M0 0V${CELL}` },
 };
