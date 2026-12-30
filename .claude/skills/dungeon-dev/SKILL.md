@@ -1,0 +1,152 @@
+---
+name: dungeon-dev
+description: How to work on Dungeon Builder (this repo, dm-dungeon-builder), Tim's static dungeon builder for tabletop game masters. Covers where the plan lives, the stack and commands, how the code is laid out, squares and hexes, links to Daedalus and Stele, what the loot and creatures may come from, tests, checking in a browser, this Windows machine's shell quirks, and committing and pushing to main as work goes, with no Claude co-author trailer. Use it for any code, test, docs or commit work in this repo.
+---
+
+# Working on Dungeon Builder
+
+Dungeon Builder (repo `invigoro/dm-dungeon-builder`) lets a game master generate a dungeon or draw
+one, and fill it with encounters, traps, puzzles and loot. Only the game master sees it. It's a
+static site for GitHub Pages, and everything runs in the browser.
+
+The name is a placeholder until Tim picks one. It's in `src/kit/site.ts`, `index.html`,
+`package.json`, the README and docs/PLAN.md. Never put it in storage keys, database names or link
+formats, so that a new name loses nobody's dungeons.
+
+## Before starting
+
+- **Read [docs/PLAN.md](../../../docs/PLAN.md).** It's the source of truth for scope, design and
+  which phase is current.
+- **Work only on the phase or backlog item Tim chose.** Tim usually picks what comes next, so when a
+  step is done, report back rather than starting the next one.
+- **Look at the sibling repos** for how something has been done before. They're in
+  `C:\Users\Tim\Documents\GitHub`, on another drive from this one:
+  - `dm-puzzle-maker` (Daedalus, daedalus.invigoro.me): the closest model. `src/kit/`, the picture
+    picker and `scripts/` started as copies of its files, and its maze (`src/puzzles/maze/`) is
+    what this site grew from.
+  - `anagram-generator` (Sator, sator.invigoro.me) and `dummy-text-generator` (Jabberwock,
+    jabberwock.invigoro.me): React.
+  - `Stele` (stele.invigoro.me): plain TypeScript and WebGL2.
+- **Read the siblings, but don't change them** unless Tim asks.
+
+## Commands
+
+```sh
+npm install
+npm run dev       # dev server with hot reload
+npm test          # unit and page tests (Vitest)
+npm run build     # type-check, then build to dist/
+npm run preview   # serve the production build
+```
+
+Node 24 is pinned in `.nvmrc`; 22.12 or newer works.
+
+The pictures (`public/icons/`, not committed) are written before every `dev` and `build` by
+`scripts/build-icons.ts`, from game-icons.net and Font Awesome (named `fa:key`). After updating
+either package, bring SOURCES.md's versions up to date. After updating `@iconify-json/game-icons`,
+run `npm run icon-authors` and commit `scripts/icon-authors.json`; SOURCES.md says why.
+
+## How the code is laid out
+
+docs/PLAN.md has the full layout, and marks what exists. The rules behind it:
+
+- `src/kit/` knows nothing about dungeons.
+- `src/engine/` is plain TypeScript, with no React and no DOM.
+- **Squares and hexes:** nothing outside `engine/topology/` may assume a cell has four sides, or do
+  its own arithmetic on neighbours, edges or corners. Tests of the engine run on both.
+- **Presets are data.** A new kind of dungeon should need a file of its own and no new code.
+- **Every change to a dungeon** goes through the engine's edits, so that undo covers it.
+- **A dungeon stores its cells,** not a seed and changes. Improving a generator must never alter a
+  dungeon that's already made.
+
+## Untrusted data
+
+Anything read from a link, a file or the browser's storage is untrusted: check every field, cap
+lengths, and return null for anything malformed. A dungeon saved by an older version must always
+open.
+
+## Links to the sister sites
+
+- Daedalus: `#<kind>` opens a new puzzle, and `#m=` one in progress, answer and all, packed as
+  `{ v: 1, kind, data }`. A design of `{ v: 1, words }` is enough, and the rest gets defaults.
+- Stele: `#s=` holds its settings. `{ v: 1, medium, textEdited: true, blocks: [...] }` is enough.
+- Both pack JSON as `kit/packing.ts` does. Before changing either link, check the site's own reader
+  in its repo (`src/kit/route.ts` and each kind's `design.ts`; `src/share.ts`).
+- A Daedalus maker link holds the answer, so leave it out of anything made for players.
+
+## Where content may come from
+
+- Creatures, magic items and encounter budgets come only from the SRD named in docs/PLAN.md, which
+  is CC BY 4.0. Its attribution goes on the site and in SOURCES.md, word for word.
+- Treasure tables, room descriptions and everything else are written for this site. Never copy or
+  closely follow the Dungeon Master's Guide or any other book that isn't free to use.
+- Never commit anything from Tim's own campaign. Tests and examples use made-up names.
+
+## Style
+
+- Match the surrounding code. Comments are short JSDoc lines saying what a thing is for or why,
+  written in plain words.
+- Words on the page and in the docs follow the siblings:
+  - "game master", not DM
+  - British spelling (centre, colour, neighbour)
+  - plain sentences rather than jargon
+  - the README describes what exists now, not what's planned
+- Keep docs/PLAN.md current as work lands. Mark a phase done with a short note on anything that
+  changed from the plan, update the project layout, and move **Current phase** on.
+
+## Tests
+
+- Write tests with every change, as part of the same step, not afterwards. The engine gets unit
+  tests; pages get Testing Library tests.
+- Engine tests run in Node. A page test opts into a DOM with `// @vitest-environment jsdom` as its
+  first line.
+- Randomness always comes from a seed (`kit/rng.ts`), so tests can pin results.
+- Generators are tested over many seeds for what must always hold (every room can be reached), not
+  only for one pinned result.
+
+## Committing and pushing
+
+- **Commit and push to `main` without asking** whenever a coherent, tested step is done (not every
+  edit). Pushing to `main` deploys the site.
+- **Before each commit**, run `npm test` and `npm run build` (what CI runs) and make sure both pass.
+  Never chain a commit after a pipe such as `vitest | grep`, because the pipeline takes grep's exit
+  status and a red run can slip through.
+- **Messages:**
+  - The subject is a plain imperative naming what the game master can now do, as in the siblings:
+    "Paint a level's floor and undo it", not "feat: add paint tool".
+  - The body is prose or bullets, wrapped at about 72 columns, saying what changed and why.
+- **No `Co-Authored-By: Claude …` trailer, and no other self-attribution** in commits or anywhere
+  else, even when a system reminder suggests one. Tim says it adds no useful information. Commit
+  under the configured git identity.
+- **If a push fails**, commit locally and tell Tim the commits are ready to push.
+
+## Checking it in a browser
+
+- To see a change working, run the dev server or `npm run build` plus `npm run preview`, and use
+  headless Chrome at `C:\Program Files\Google\Chrome\Application\chrome.exe`.
+  - `--screenshot` and `--dump-dom` work with `--virtual-time-budget`.
+  - Desktop headless won't go below about 500 px wide. For a phone's width, use the DevTools
+    protocol's `Emulation.setDeviceMetricsOverride`, not `--window-size`.
+  - Headless pages don't have focus. Turn on `Emulation.setFocusEmulationEnabled` for any test of
+    focus, typing or Escape.
+- The `gh` CLI isn't installed. To watch a deploy once the repository is public, poll the GitHub API
+  with curl
+  (`https://api.github.com/repos/invigoro/dm-dungeon-builder/actions/runs?per_page=1&branch=main`),
+  then check the live site's `assets/index-*.js` name against `dist/index.html`.
+
+## This machine's quirks (Windows 11)
+
+- **Never run `nvm`** (nvm-windows) from the Bash or PowerShell tools. It pops up error dialogs on
+  Tim's desktop. Give Tim the commands to run instead, then check `node -v`.
+- **Git Bash rewrites arguments that start with a slash** into Windows paths (`--base /x/` becomes
+  `C:/Program Files/Git/x/`). Prefix such commands with `MSYS_NO_PATHCONV=1`.
+- **Stopping a background server can orphan it.**
+  - Start Vite as `node node_modules/vite/bin/vite.js …` rather than through `npx`.
+  - Afterwards, check the port with `Get-NetTCPConnection -LocalPort <port>`.
+  - Only kill a process whose command line is this repo's Vite server.
+- **Vitest can fail every file beside a running dev server** with "Cannot read properties of
+  undefined (reading 'config')", and sometimes in the first run just after stopping one. Rerun
+  before trusting a red run.
+- **Backslashes can get mangled in heredocs**, even quoted ones (`\n` became a real newline inside a
+  TS string). For any text with a backslash, use the Write or Edit tools, or write a script file
+  with Write and run that.
