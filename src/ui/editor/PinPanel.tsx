@@ -2,7 +2,8 @@ import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { DOORS, edgeCode, roomOf, type Level } from '../../engine/dungeon';
 import { written } from '../../engine/loot/dice';
 import { worthOf } from '../../engine/loot/loot';
-import { canRoll, readLines, YOUR_ITEMS, type LootTable } from '../../engine/loot/tables';
+import { priced } from '../../engine/loot/money';
+import { canRoll, readLoot, YOUR_ITEMS, type LootTable } from '../../engine/loot/tables';
 import { detailsOf, HARDNESS, isBlank, KIND_NAMES, longest, PIN_KINDS, ROWS, type Creature, type Details, type Item, type Pin, type PinKind } from '../../engine/pins';
 import { roomSize } from '../../engine/rooms';
 import type { Party, Ruleset } from '../../engine/rules';
@@ -13,7 +14,7 @@ import { IconPicker } from '../IconPicker';
 import { roomTitle } from './panels';
 import { Badge } from './pinLooks';
 import { Rows } from '../Rows';
-import { isYours, keepItem, tableName } from '../tables';
+import { isYours, keepItem, tables as tableStore } from '../tables';
 import { HARDNESS_NAMES } from './FillPanel';
 import { InscriptionPart, PuzzlePart } from './Sisters';
 
@@ -175,6 +176,7 @@ function Words({ label, value, field, placeholder, rows = 2, onChange }: WordsPr
 
 /** What only this kind of pin has. */
 function KindParts({ level, pin, material, making, onWrite, onDetails }: Pick<PinPanelProps, 'level' | 'pin' | 'material' | 'making' | 'onWrite' | 'onDetails'>) {
+  const says = making?.rules.says;
   switch (pin.kind) {
     case 'encounter':
       return <EncounterPart details={detailsOf(pin, 'encounter')} making={making} onWrite={(change, field) => onDetails('encounter', change, field)} />;
@@ -182,10 +184,10 @@ function KindParts({ level, pin, material, making, onWrite, onDetails }: Pick<Pi
       const { noticed, setOff, does, disarmed } = detailsOf(pin, 'trap');
       return (
         <>
-          <Words label="How it’s noticed" value={noticed} field="noticed" placeholder="Scratches across the floor, DC 13" onChange={(noticed) => onDetails('trap', { noticed }, 'noticed')} />
+          <Words label="How it’s noticed" value={noticed} field="noticed" placeholder={says?.noticed ?? ''} onChange={(noticed) => onDetails('trap', { noticed }, 'noticed')} />
           <Words label="What sets it off" value={setOff} field="setOff" placeholder="Opening the far door" onChange={(setOff) => onDetails('trap', { setOff }, 'setOff')} />
           <Words label="What it does" value={does} field="does" placeholder="A blade swings from the ceiling" onChange={(does) => onDetails('trap', { does }, 'does')} />
-          <Words label="How it’s disarmed" value={disarmed} field="disarmed" placeholder="Wedge the slot, DC 12" onChange={(disarmed) => onDetails('trap', { disarmed }, 'disarmed')} />
+          <Words label="How it’s disarmed" value={disarmed} field="disarmed" placeholder={says?.disarmed ?? ''} onChange={(disarmed) => onDetails('trap', { disarmed }, 'disarmed')} />
         </>
       );
     }
@@ -198,7 +200,7 @@ function KindParts({ level, pin, material, making, onWrite, onDetails }: Pick<Pi
             each="Way"
             label="Ways past it"
             columns={[
-              { field: 'dc', label: 'How hard', placeholder: 'DC 12', short: true },
+              { field: 'dc', label: 'How hard', placeholder: says?.dc ?? '', short: true },
               { field: 'how', label: 'How', placeholder: 'swim, in light armour' },
             ]}
             rows={ways}
@@ -282,7 +284,7 @@ function EncounterPart({ details: { creatures, hard, doing }, making, onWrite }:
         columns={[
           { field: 'count', label: 'How many', placeholder: '2d4', short: 'tiny' },
           { field: 'name', label: 'Name', placeholder: 'wolves', suggest: rules?.monsters.map(({ name }) => name) },
-          { field: 'danger', label: 'Challenge rating', placeholder: 'CR', short: 'tiny' },
+          { field: 'danger', label: rules?.says.danger.label ?? 'How dangerous', placeholder: rules?.says.danger.placeholder ?? '', short: 'tiny' },
         ]}
         rows={creatures}
         blank={ROWS.creatures}
@@ -306,7 +308,7 @@ function EncounterPart({ details: { creatures, hard, doing }, making, onWrite }:
           {hard !== '' && hard !== measured.hard && `, which is ${HARDNESS_NAMES[measured.hard]}`}.
         </p>
       ) : (
-        creatures.length > 0 && rules && <p className="hint">Give each a number and a challenge rating, and this says how hard they are.</p>
+        creatures.length > 0 && rules && !rules.bare && <p className="hint">Give each a number and a challenge rating, and this says how hard they are.</p>
       )}
       <Words label="What they’re doing" value={doing} field="doing" placeholder="Asleep, but the straw rustles" onChange={(doing) => onWrite({ doing }, 'doing')} />
     </>
@@ -331,11 +333,11 @@ function LootPart({ details: { items, kept, from }, making, onWrite }: PartProps
         label="What’s in it"
         columns={[
           { field: 'name', label: 'Name', placeholder: 'A silver cup', suggest: rules && [...new Set([...yours.map(({ name }) => name.trim()).filter(Boolean), ...rules.magic.map(({ name }) => name)])] },
-          { field: 'worth', label: 'Worth', placeholder: '25 gp' },
+          { field: 'worth', label: 'Worth', placeholder: rules ? priced('25', rules.money) : '' },
         ]}
         rows={items}
         blank={ROWS.items}
-        read={rules && ((text) => readLines(text, rules.money).map(({ name, worth }) => ({ name, worth, locked: false })))}
+        read={rules && ((text) => readLoot(text, rules.money).map(({ name, worth }) => ({ name, worth, locked: false })))}
         more={(item, line) => (
           <span className="item-buttons">
             <button type="button" className="small" aria-pressed={item.locked} aria-label={`Lock item ${line + 1}`} title={item.locked ? 'It stays when the rest is rerolled' : 'Keep it when the rest is rerolled'} onClick={() => onWrite({ items: items.map((each) => (each === item ? { ...item, locked: !item.locked } : each)) }, `items lock ${line}`)}>
@@ -358,7 +360,7 @@ function LootPart({ details: { items, kept, from }, making, onWrite }: PartProps
           <option value="">everything</option>
           {tables.map((table) => (
             <option key={table.id} value={table.id} disabled={!canRoll(table)}>
-              {tableName(table)}
+              {tableStore.nameOf(table)}
             </option>
           ))}
           {from !== '' && !tables.some((table) => table.id === from) && <option value={from}>a table that isn’t in this browser</option>}

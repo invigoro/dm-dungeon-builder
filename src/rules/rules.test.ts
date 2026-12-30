@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { mulberry32 } from '../kit/rng';
+import { moneyIn } from '../engine/loot/money';
 import { longest } from '../engine/pins';
 import { HIGHEST_LEVEL, type Peril } from '../engine/rules';
 import { measure } from '../engine/stock/encounters';
@@ -9,6 +10,7 @@ import { supplies } from '.';
 import { rules } from './dnd-2014';
 import { rules as rules2024 } from './dnd-2024';
 import { RENAMED } from './renamed';
+import { rulesFor } from './other';
 import { WAYWARD } from './ways';
 
 const PARTY = { size: 4, level: 3 };
@@ -117,6 +119,31 @@ describe('the two editions', () => {
 
   it('have everyone who has ways of their own', () => {
     expect(WAYWARD.filter((name) => !editions.some((rules) => rules.monster(name)))).toEqual([]);
+  });
+});
+
+describe('another game', () => {
+  const other = rulesFor('');
+  it('has nothing of its own but words', () => {
+    expect([other.monsters, other.magic, other.bands, other.rarities]).toEqual([[], [], [], []]);
+    expect([other.monster('goblin'), other.magicItem('bag of holding'), other.xp('1/4'), other.instead('goblin')]).toEqual([null, null, null, null]);
+    expect(measure([{ count: '3', name: 'wolves', danger: '1/4' }], PARTY, other)).toBeNull();
+    const random = mulberry32(1);
+    expect(['damage', 'a little damage', 'attack', 'Dexterity save', 'Juggling'].map((word) => other.word(word, 'deadly', PARTY, random))).toEqual(['terrible', 'a little', 'very hard to dodge', 'quick dodge', null]);
+    expect(other.test('Athletics', 'middling', PARTY, random)).toEqual({ hard: 'fair', name: 'strength' });
+    expect(other.test('constructor', 'middling', PARTY, random)).toBeNull();
+  });
+
+  it('knows its money by one or by several, whatever it’s called', () => {
+    const worth = (text: string, called: string) => moneyIn(text, rulesFor(called).money);
+    expect([worth('5 crowns', 'crowns'), worth('1 crown', 'crowns'), worth('5 crowns', 'Crown'), worth('5 pennies and 1 penny', 'pennies'), worth('30 silver', 'silver')]).toEqual([5, 1, 5, 6, 30]);
+    expect([worth('£5', '£'), worth('5 brass', 'brass'), worth('12 coins', '  '), worth('5 gp', 'crowns')]).toEqual([5, 5, 12, 0]);
+  });
+
+  it('is loaded with its money', async () => {
+    const ready = await supplies('other', 'marks');
+    expect([ready.rules.id, ready.rules.money.unit, Object.keys(ready.contents).length]).toEqual(['other', 'marks', PRESETS.length]);
+    expect((await supplies('other', 'shells')).rules.money.unit).toBe('shells');
   });
 });
 

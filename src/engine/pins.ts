@@ -116,6 +116,9 @@ const LIMITS: Readonly<Record<string, number>> = {
   dc: 30,
   danger: 10,
   worth: 60,
+  weight: 10,
+  where: 200,
+  note: 300,
   how: 300,
   doing: 2000,
   noticed: 2000,
@@ -135,8 +138,8 @@ export const longest = (field: string) => LIMITS[field] ?? LONGEST.name;
 
 /** The fields that hold links, which are followed, so are only ever kept if they're to the web. */
 export const LINKS: ReadonlySet<string> = new Set(['maker', 'player', 'carved']);
-/** The fields that aren't writing: a link, or what's been chosen from a list. */
-const UNWRITTEN: ReadonlySet<string> = new Set([...LINKS, 'how', 'join', 'from']);
+/** The fields that aren't writing: a link, or what's been chosen from a list. A pin with only these is still blank. */
+const UNWRITTEN: ReadonlySet<string> = new Set([...LINKS, 'how', 'join', 'from', 'hard']);
 export const isWebLink = (text: string) => /^https:\/\/[^\s"'<>\\]+$/.test(text);
 
 export const pinOf = (level: Pick<Level, 'pins'>, id: number): Pin | null => level.pins.find((pin) => pin.id === id) ?? null;

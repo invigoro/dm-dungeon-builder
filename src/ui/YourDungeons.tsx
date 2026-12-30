@@ -1,15 +1,16 @@
 import { useCallback, useEffect, useRef, useState, type ChangeEvent } from 'react';
-import { readDungeon } from '../engine/read';
 import { download } from '../kit/files';
-import { addAll, entries, exportFile, forget, readExport, tableShelf, type Entry } from '../kit/library';
+import { listed } from '../kit/icons';
+import { entries, exportFile, forget, readExport, rosterShelf, tableShelf, type Entry } from '../kit/library';
 import { dungeonHash } from '../kit/route';
-import { findTables, isTable, saveTables, useTables } from './tables';
+import { bringIn } from './carrying';
+import { rosters } from './rosters';
+import { tables } from './tables';
 
 /** "3 November 2026", in the reader's own way of writing dates. */
 const dayOf = (time: number) => new Date(time).toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' });
 const titleOf = (entry: Entry) => entry.title || 'Untitled dungeon';
-const dungeons = (count: number) => (count === 1 ? '1 dungeon' : `${count} dungeons`);
-const lootTables = (count: number) => (count === 1 ? '1 loot table' : `${count} loot tables`);
+const some = (count: number, one: string) => `${count} ${one}${count === 1 ? '' : 's'}`;
 
 /** The dungeons kept in this browser, to open again, and to keep as a file or move to another browser. */
 export function YourDungeons() {
@@ -17,7 +18,7 @@ export function YourDungeons() {
   const [kept, setKept] = useState<Entry[] | null | undefined>(undefined);
   const [forgetting, setForgetting] = useState<string | null>(null);
   const [said, setSaid] = useState('');
-  const { tables } = useTables();
+  const mine = tables.use().lists.length + rosters.use().lists.length;
 
   const closed = useRef(false);
   const refresh = useCallback(async () => {
@@ -41,11 +42,12 @@ export function YourDungeons() {
     await refresh();
   }
 
-  /** Everything that's kept here, the loot tables too, so that one file's enough to move to another browser. */
+  /** Everything that's kept here, the game master's lists too, so that one file's enough to move to another browser. */
   async function exportAll() {
-    await saveTables();
-    const tables = await tableShelf.entries().catch(() => []);
-    download(`dungeons-${new Date().toISOString().slice(0, 10)}.json`, exportFile(kept ?? [], tables));
+    await Promise.all([tables.save(), rosters.save()]);
+    // They're all read again, as some may have been added since the page last looked, or changed in another tab.
+    const [dungeons, loot, creatures] = await Promise.all([entries().catch(() => kept ?? []), ...[tableShelf, rosterShelf].map((shelf) => shelf.entries().catch(() => []))]);
+    download(`dungeons-${new Date().toISOString().slice(0, 10)}.json`, exportFile(dungeons, loot, creatures));
   }
 
   async function upload(event: ChangeEvent<HTMLInputElement>) {
@@ -57,19 +59,13 @@ export function YourDungeons() {
       setSaid('That file doesn’t hold any dungeons from this site.');
       return;
     }
-    const good = found.dungeons.filter((entry) => readDungeon(entry.data) !== null);
-    const goodTables = found.tables.filter(isTable);
     try {
-      const added = await addAll(good);
-      const addedTables = goodTables.length > 0 ? await tableShelf.addAll(goodTables) : 0;
-      if (addedTables > 0) await findTables();
-      const same = good.length + goodTables.length - added - addedTables;
-      const unread = found.dungeons.length - good.length;
+      const { dungeons, tables, rosters, same, unread } = await bringIn(found);
       setSaid(
         [
-          `Added ${dungeons(added)}${addedTables > 0 ? ` and ${lootTables(addedTables)}` : ''}.`,
+          `Added ${listed([some(dungeons, 'dungeon'), ...(tables > 0 ? [some(tables, 'loot table')] : []), ...(rosters > 0 ? [some(rosters, 'creature list')] : [])])}.`,
           same > 0 && `${same === 1 ? '1 was' : `${same} were`} already here, and as new.`,
-          unread > 0 && `${dungeons(unread)} couldn’t be read.`,
+          unread > 0 && `${some(unread, 'dungeon')} couldn’t be read.`,
         ]
           .filter(Boolean)
           .join(' '),
@@ -114,7 +110,7 @@ export function YourDungeons() {
         </ul>
       )}
       <div className="row">
-        <button type="button" disabled={(!kept || kept.length === 0) && tables.length === 0} onClick={exportAll}>
+        <button type="button" disabled={(!kept || kept.length === 0) && mine === 0} onClick={exportAll}>
           Export them all to a file
         </button>
         <label className="button">
@@ -122,7 +118,7 @@ export function YourDungeons() {
           <input type="file" accept=".json,application/json" className="hidden-file" onChange={upload} />
         </label>
       </div>
-      <p className="hint">They’re kept only in this browser, which could clear them. Export them now and then to keep a copy, or to move them to another browser. Your loot tables go in the same file.</p>
+      <p className="hint">They’re kept only in this browser, which could clear them. Export them now and then to keep a copy, or to move them to another browser. Your creatures and loot tables go in the same file, and a dungeon that you export by itself takes the ones it uses with it.</p>
       <p className="said" role="status">
         {said}
       </p>

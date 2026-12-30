@@ -5,7 +5,7 @@ export const dungeon: Contents = {
   traps: [
     ...BUILT_TRAPS,
     { title: 'The portcullis behind you', icon: 'dungeon-gate', passage: 'too', noticed: 'A groove down each side of the doorway, and rust stains on the sill ({Perception}).', setOff: 'The third person to go through.', does: 'A portcullis drops, and splits the party in two. Whoever’s under it takes {damage} piercing damage, or none on a {Dexterity save}.', disarmed: 'Wedge the grooves ({thieves’ tools}). Lifting it afterwards takes two people ({Athletics}).' },
-    { title: 'Rolling stone', icon: 'rolling-energy', passage: 'only', noticed: 'The floor slopes, and both walls are scored at the same height ({Investigation}).', setOff: 'Lifting the latch at the bottom of the slope.', does: 'A round stone comes down the passage, as wide as it is. {Dexterity save} to press into a corner, or take {damage} bludgeoning damage.', disarmed: 'Chock the stone at the top, which means getting there first.' },
+    { title: 'Rolling stone', icon: 'rolling-energy', passage: 'only', noticed: 'The floor slopes, and both walls are scored at the same height ({Investigation}).', setOff: 'Lifting the latch at the bottom of the slope.', does: 'A round stone comes down the passage, as wide as it is. A {Dexterity save} gets someone into a corner, and the rest take {damage} bludgeoning damage.', disarmed: 'Chock the stone at the top, which means getting there first.' },
     { title: 'Bones that aren’t finished', icon: 'crossed-bones', noticed: 'The skeleton in the corner has too many hands ({Medicine}).', setOff: 'Coming within reach of it.', does: 'The spare hands catch hold ({Dexterity save}), and squeeze for {a little damage} bludgeoning damage a round until they’re prised off ({Athletics}).', disarmed: 'Smash them from out of reach.' },
   ],
   challenges: [
@@ -24,7 +24,7 @@ export const dungeon: Contents = {
   ],
   characters: [
     ...CHARACTERS,
-    { title: 'Grub, a goblin who’s had enough', icon: 'goblin', readAloud: 'A goblin sits on an upturned bucket, polishing one enormous boot. It doesn’t look up. “If you’re going to, get on with it.”', notes: 'It’ll tell all it knows about the boss for a promise of the other boot.' },
+    { title: 'Grub, who’s had enough', icon: 'boots', readAloud: 'Somebody very small sits on an upturned bucket, polishing one enormous boot. They don’t look up. “If you’re going to, get on with it.”', notes: 'They’ll tell all they know about the boss for a promise of the other boot.' },
     { title: 'A rival, stuck', icon: 'dungeon-gate', readAloud: '“Ah. Good.” The voice comes from behind the grating. “Would you believe that I was winning?”', notes: 'An adventurer from another party. The rest went on without them. They’ll keep to any bargain that’s been said aloud, and to nothing else.' },
   ],
   inscriptions: [

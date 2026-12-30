@@ -10,19 +10,24 @@ export interface Supplies {
   contents: Readonly<Record<string, Contents>>;
 }
 
-const SETS: Readonly<Record<Rules, () => Promise<{ rules: Ruleset }>>> = {
-  'dnd-2014': () => import('./dnd-2014'),
-  'dnd-2024': () => import('./dnd-2024'),
-  other: () => import('./dnd-2014'),
+const contents = () => import('../presets/contents').then(({ CONTENTS }) => CONTENTS);
+const SETS: Readonly<Record<Rules, (money: string) => Promise<Ruleset>>> = {
+  'dnd-2014': () => import('./dnd-2014').then(({ rules }) => rules),
+  'dnd-2024': () => import('./dnd-2024').then(({ rules }) => rules),
+  other: (money) => import('./other').then(({ rulesFor }) => rulesFor(money)),
 };
-const loading = new Map<Rules, Promise<Supplies>>();
+const loading = new Map<string, Promise<Supplies>>();
 
-export function supplies(rules: Rules): Promise<Supplies> {
-  const there = loading.get(rules);
+/** The rules, and what goes with them. `money` is what another game calls it. */
+export function supplies(rules: Rules, money = ''): Promise<Supplies> {
+  const key = rules === 'other' ? `other ${money}` : rules;
+  const there = loading.get(key);
   if (there) return there;
-  const coming = Promise.all([SETS[rules](), import('../presets/contents')]).then(([{ rules }, { CONTENTS }]) => ({ rules, contents: CONTENTS }));
-  loading.set(rules, coming);
+  const coming = Promise.all([SETS[rules](money), contents()]).then(([rules, contents]) => ({ rules, contents }));
+  // Each letter of another game's money as it's typed would be one more to keep.
+  if (loading.size > 20) loading.clear();
+  loading.set(key, coming);
   // One that failed, as when the connection drops, is tried again next time.
-  coming.catch(() => loading.delete(rules));
+  coming.catch(() => loading.delete(key));
   return coming;
 }

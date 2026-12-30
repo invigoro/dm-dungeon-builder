@@ -38,8 +38,8 @@ export interface Monster {
   page: string;
 }
 
-/** What sort of mind a creature has, for what it might be doing. */
-export type Mind = 'people' | 'beast' | 'undead' | 'made' | 'mindless' | 'fiend' | 'monster' | 'dragon' | 'element';
+/** What sort of mind a creature has, for what it might be doing. `anyone` is one that nobody's said anything about. */
+export type Mind = 'anyone' | 'people' | 'beast' | 'undead' | 'made' | 'mindless' | 'fiend' | 'monster' | 'dragon' | 'element';
 
 /** What creatures might be up to: however many there are, one by itself, or only several together. */
 export interface Doing {
@@ -84,6 +84,8 @@ export interface Ruleset {
   source: string;
   /** What there is to say about what's from there, and what isn't. */
   about: string;
+  /** Whether it has no creatures or loot, so that they come only from the game master's own lists. */
+  bare: boolean;
   monsters: readonly Monster[];
   /** A creature by its name, or by what several are called. */
   monster(name: string): Monster | null;
@@ -107,6 +109,9 @@ export interface Ruleset {
   money: Money;
   /** About what there is to find in one place, for each character. */
   purse(level: number): number;
+
+  /** What the page's empty boxes suggest: what a creature's danger is called, how a trap's found and stopped, and how hard something is. */
+  says: Readonly<{ danger: { label: string; placeholder: string }; noticed: string; disarmed: string; dc: string }>;
 
   /** A test, by what it's called in the presets' writing, or null if the rules have nothing by that name. */
   test(name: string, how: 'easy' | 'middling' | 'hard', party: Party, random: Random): Test | null;

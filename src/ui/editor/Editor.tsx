@@ -10,19 +10,21 @@ import { addLevel, moveLevel, removeLevel, type Adding } from '../../engine/leve
 import type { LootTable } from '../../engine/loot/tables';
 import { detailsOf, KIND_NAMES, MOST_ROWS, pinAt, pinOf, pinTitle, type Item, type Pin } from '../../engine/pins';
 import { roomPlaces } from '../../engine/rooms';
+import { asUsed } from '../../engine/stock/lists';
 import { anotherItem, fill, isLoose, makeUpPin, refill, rerollItem, type Stocking } from '../../engine/stock/stock';
 import { begin, blockOf, doorNear, edgeNear, extend, finish, type Action, type Stroke } from '../../engine/stroke';
 import { gridOf } from '../../engine/topology/grid';
 import type { Point } from '../../engine/topology/topology';
 import { join, leadsFrom, leadTo, remake, takePin, unjoin } from '../../engine/ways';
 import { download, fileName } from '../../kit/files';
-import { exportFile } from '../../kit/library';
 import { randomSeed } from '../../kit/rng';
 import { SITE_NAME } from '../../kit/site';
 import { PRESETS, presetOf } from '../../presets';
 import { MATERIALS } from '../../sisters/stele';
+import { dungeonFile } from '../carrying';
 import { IconCredit } from '../IconCredit';
-import { useTables } from '../tables';
+import { rosters as rosterStore } from '../rosters';
+import { tables as tableStore } from '../tables';
 import { useSupplies } from '../useSupplies';
 import { cellsPath, EDGE_NAMES, GROUND_NAMES, sidesPath } from './drawing';
 import { FillPanel, type Stock } from './FillPanel';
@@ -32,7 +34,7 @@ import { MapView } from './MapView';
 import { CheckPanel, LevelPanel, RoomList, RoomPanel, roomTitle } from './panels';
 import { KIND_PICTURES, pictureOf } from './pinLooks';
 import { PinPanel } from './PinPanel';
-import { createSaver, entryOf, type Saving } from './saver';
+import { createSaver, type Saving } from './saver';
 import { actionOf, FIRST_SETTINGS, Toolbar, TOOLS, type Settings } from './tools';
 import { badgeReach, centred, fit, held, markSize, pan, zoom, type Box, type View } from './view';
 
@@ -118,8 +120,9 @@ export function Editor({ dungeon: opened, last, onOpen, onReload }: EditorProps)
   /** What's been chosen to make each level as, where that isn't what it was made as last. */
   const [recipes, setRecipes] = useState<Readonly<Record<string, Recipe>>>({});
   const recipe = recipes[level.id] ?? { preset: presetOf(level.recipe?.preset ?? level.stock?.preset) ?? PRESETS[0], settings: level.recipe?.settings ?? {} };
-  const { ready, failed, retry } = useSupplies(dungeon.rules);
-  const { tables } = useTables();
+  const { ready, failed, retry } = useSupplies(dungeon.rules, dungeon.money);
+  const { lists: tables } = tableStore.use();
+  const { lists: rosters } = rosterStore.use();
   /** What's been chosen to fill each level with, in the same way. Unless it's said, that goes with the kind of place. */
   const [stocks, setStocks] = useState<Readonly<Record<string, Partial<Stock>>>>({});
   const stock: Stock = {
@@ -170,7 +173,7 @@ export function Editor({ dungeon: opened, last, onOpen, onReload }: EditorProps)
     document.title = `${dungeon.title.trim() || 'Untitled dungeon'} · ${SITE_NAME}`;
   }, [dungeon.title]);
 
-  const exportIt = () => download(`${fileName(dungeon.title, 'dungeon')}.json`, exportFile([entryOf(dungeon, Date.now())]));
+  const exportIt = () => download(`${fileName(dungeon.title, 'dungeon')}.json`, dungeonFile(dungeon, Date.now()));
 
   // Drawing
 
@@ -230,11 +233,11 @@ export function Editor({ dungeon: opened, last, onOpen, onReload }: EditorProps)
     setFilter(NO_FILTER);
   }
   /** All it takes to fill a level, or null if the rules aren't here yet. */
-  function stocking({ preset, settings }: Stock, { levels, party }: Dungeon = dungeon, id = level.id): Stocking | null {
+  function stocking({ preset, settings }: Stock, { levels, party, own, lists }: Dungeon = dungeon, id = level.id): Stocking | null {
     const contents = ready?.contents[preset];
     if (!ready || !contents) return null;
     const used = levels.flatMap((other) => (other.id === id ? [] : other.pins.map(({ title }) => title).filter((title) => title.trim() !== '')));
-    return { preset, contents, rules: ready.rules, party, tables, settings, seed: randomSeed(), used };
+    return { preset, contents, rules: ready.rules, party, tables: asUsed(tables, lists), rosters: asUsed(rosters, lists), own, kinds: PRESETS, settings, seed: randomSeed(), used };
   }
   /** Makes something again at random, and says so if it was all locked. Whatever's new is filled, if the level was, unless there's nothing new but its names. */
   function reroll(make: (making: Recipe & { seed: number }) => Level, namesOnly = false): Level {
@@ -694,6 +697,8 @@ export function Editor({ dungeon: opened, last, onOpen, onReload }: EditorProps)
                 stock={stock}
                 onChange={(change) => setStocks({ ...stocks, [level.id]: { ...stocks[level.id], ...change } })}
                 onParty={(party) => apply((dungeon) => ({ ...dungeon, party }), 'party')}
+                onRules={(rules) => apply((dungeon) => ({ ...dungeon, rules }), 'rules')}
+                onUsing={(change, field) => apply((dungeon) => ({ ...dungeon, ...change }), field)}
                 onFill={() => fillUp()}
                 onUnlock={() => editLevel((level) => level.pins.reduce((level, { id }) => lockPin(level, id, false), level))}
               />

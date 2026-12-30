@@ -3,19 +3,21 @@
  * the level again replaces those and no others. One that the game master changes is theirs from then on,
  * and one they lock is kept as it is.
  */
-import { DOORS, edgeCode, groundCode, GROUNDS, SOLID, type Ground, type Level, type Room } from '../dungeon';
+import { AS_USUAL, DOORS, edgeCode, groundCode, GROUNDS, SOLID, type Dungeon, type Ground, type Level, type Room } from '../dungeon';
 import { newPinId } from '../edit';
 import { findLoot, insteadOf, type Looting } from '../loot/loot';
 import type { LootTable } from '../loot/tables';
 import { isWalkable, stepsFrom } from '../paths';
-import { BLANK, detailsOf, longest, MOST_PINS, MOST_ROWS, pinOf, type Details, type Item, type Pin, type PinKind } from '../pins';
+import { BLANK, detailsOf, HARDNESS, longest, MOST_PINS, MOST_ROWS, pinOf, type Details, type Item, type Pin, type PinKind } from '../pins';
 import { roomPlaces } from '../rooms';
-import type { Band, Hardness, Monster, Party, Peril, Ruleset } from '../rules';
+import type { Band, Doing, Hardness, Monster, Party, Peril, Ruleset } from '../rules';
 import { gridOf } from '../topology/grid';
 import { mulberry32, shuffled, type Random } from '../../kit/rng';
 import type { Contents } from './contents';
 import { encounter } from './encounters';
+import type { Kind } from './lists';
 import { about, pick } from './pick';
+import { chanceOf, ownEncounter, usedName, type Roster } from './rosters';
 import { stockSettings, type StockSettings } from './settings';
 
 /** The kinds of pin that can be made up. The rest are for the game master: a puzzle's made in Daedalus, and stairs lead somewhere. */
@@ -30,7 +32,13 @@ export interface Stocking {
   contents: Contents;
   rules: Ruleset;
   party: Party;
+  /** The game master's loot tables and lists of creatures, as this dungeon uses them. */
   tables: readonly LootTable[];
+  rosters?: readonly Roster[];
+  /** Whether creatures and loot come only from those. In a game with none of its own, they always do. */
+  own?: Dungeon['own'];
+  /** Every kind of place there is, for what the lists say about where things are. */
+  kinds?: readonly Kind[];
   /** Changes to the usual settings. */
   settings: Partial<StockSettings>;
   seed: number;
@@ -55,7 +63,7 @@ interface Spot {
 }
 
 /** Everything that's the same for each pin as a level's filled. */
-interface Filling extends Omit<Stocking, 'seed' | 'settings' | 'used'> {
+interface Filling extends Omit<Required<Stocking>, 'seed' | 'settings' | 'used'> {
   random: Random;
   settings: StockSettings;
   /** How often everything's come up so far, by its title. */
@@ -65,8 +73,8 @@ interface Filling extends Omit<Stocking, 'seed' | 'settings' | 'used'> {
   bands: Map<Band, number>;
 }
 
-function begin(level: Level, { seed, settings, used = [], contents, ...rest }: Stocking): Filling {
-  const filling: Filling = { ...rest, contents, random: mulberry32(seed), settings: stockSettings(contents.settings ?? {}, settings), used: new Map(), living: new Map(), bands: new Map() };
+function begin(level: Pick<Level, 'pins'>, { seed, settings, used = [], contents, rosters = [], own = AS_USUAL.own, kinds = [], ...rest }: Stocking): Filling {
+  const filling: Filling = { ...rest, contents, rosters, own, kinds, random: mulberry32(seed), settings: stockSettings(contents.settings ?? {}, settings), used: new Map(), living: new Map(), bands: new Map() };
   for (const title of used) use(filling, title);
   for (const pin of level.pins) {
     if (pin.title.trim() !== '') use(filling, pin.title);
@@ -110,24 +118,33 @@ const leaning = (random: Random, setting: number, [gentle, usual, harsh]: readon
 type Written = Pick<Pin, 'icon' | 'title' | 'readAloud' | 'notes'> & { details: Partial<Details[MadeUp]> };
 const BARE = { icon: '', title: '', readAloud: '', notes: '' };
 
-const looting = ({ contents, rules, party, tables, used, settings: { treasure } }: Filling): Looting => ({ contents, rules, party, tables, treasure, used });
+const looting = ({ contents, rules, party, tables, own, preset, kinds, used, settings: { treasure } }: Filling): Looting => ({ contents, rules, party, tables, only: own.loot || rules.bare, place: preset, kinds, treasure, used });
 
 /** What a new pin of a kind says, or null when there's nothing that suits. */
 function makeUp(filling: Filling, kind: MadeUp, spot: Spot, hard?: Hardness, from: LootTable | null = null): Written | null {
-  const { contents, random, settings, party, rules, preset, living, bands } = filling;
+  const { contents, random, settings, party, rules, preset, living, bands, own, kinds, used } = filling;
   const peril = (['mild', 'dangerous', 'deadly'] as const)[leaning(random, settings.danger, [[90, 10, 0], [45, 45, 10], [10, 50, 40]])];
   const say = (text: string | undefined) => filled(filling, text ?? '', peril);
   switch (kind) {
     case 'encounter': {
       const wanted = hard ?? (['low', 'moderate', 'high'] as const)[leaning(random, settings.danger, [[85, 15, 0], [45, 42, 13], [10, 45, 45]])];
+      const doingOf = ({ any, one = [], several = [] }: Doing, count: number) => suited(filling, [...any, ...(count > 1 ? several : one)].map((title) => ({ title })), spot)?.title ?? '';
+      const [rosters, where, only] = [filling.rosters.filter(({ mixed }) => mixed), { place: preset, kinds }, own.creatures || rules.bare];
+      const chance = only ? 1 : chanceOf(rosters, where);
+      const mine = chance > 0 && random() < chance ? ownEncounter(rosters, { ...where, hard: wanted, used }, party, rules, random) : null;
+      if (mine) {
+        live(filling, mine.creatures);
+        use(filling, usedName(mine.row));
+        return { ...BARE, notes: mine.note, details: { creatures: mine.creatures, hard: mine.hard, doing: doingOf(mine.monster?.doing ?? contents.doing[mine.mind], mine.count) } };
+      }
+      // With nothing to choose from, there's still somewhere for the game master to put someone.
+      if (only) return { ...BARE, details: { creatures: [], hard: wanted, doing: '' } };
       const made = encounter({ hard: wanted, place: preset, has: (ground) => hasGround(spot, ground), living, bands }, party, rules, random);
       if (!made) return null;
       const { creatures, band, count } = made;
       live(filling, creatures);
       bands.set(band, (bands.get(band) ?? 0) + 1);
-      const { any, one = [], several = [] } = made.doing ?? contents.doing[made.mind];
-      const doing = suited(filling, [...any, ...(count > 1 ? several : one)].map((title) => ({ title })), spot)?.title ?? '';
-      return { ...BARE, icon: band.icon, details: { creatures, hard: '', doing } };
+      return { ...BARE, icon: band.icon, details: { creatures, hard: '', doing: doingOf(made.doing ?? contents.doing[made.mind], count) } };
     }
     case 'trap': {
       const found = suited(filling, contents.traps, spot, ({ passage }) => (spot.room === '' ? passage !== undefined : passage !== 'only'));
@@ -361,7 +378,9 @@ export function makeUpPin(level: Level, id: number, stocking: Stocking, from: Lo
     last: room !== 0 && room === last && far.size > 1,
   };
   // A trap that's put in a room by hand can be any sort, and so can one in a passage.
-  const written = makeUp(filling, pin.kind, spot, undefined, from);
+  const { creatures, hard } = detailsOf(pin, 'encounter');
+  // One with nobody in it yet may say how hard it's to be.
+  const written = makeUp(filling, pin.kind, spot, pin.kind === 'encounter' && creatures.length === 0 ? HARDNESS.find((each) => each === hard) : undefined, from);
   if (!written) return level;
   let next = saying(pin, written);
   if (pin.kind === 'loot') {
@@ -377,15 +396,13 @@ export function makeUpPin(level: Level, id: number, stocking: Stocking, from: Lo
 
 /** One thing in a pin's loot swapped for another much like it. */
 export function rerollItem(items: readonly Item[], at: number, stocking: Stocking, from: LootTable | null = null): Item[] {
-  const { contents, rules, party, tables, settings, seed } = stocking;
-  const looting = { contents, rules, party, tables, treasure: stockSettings(contents.settings ?? {}, settings).treasure };
-  return [...items.slice(0, at), ...insteadOf(items[at], looting, mulberry32(seed), from), ...items.slice(at + 1)].slice(0, MOST_ROWS);
+  const filling = begin({ pins: [] }, stocking);
+  return [...items.slice(0, at), ...insteadOf(items[at], looting(filling), filling.random, from), ...items.slice(at + 1)].slice(0, MOST_ROWS);
 }
 
 /** One more thing for a pin's loot. */
 export function anotherItem(stocking: Stocking, from: LootTable | null = null): Item[] {
-  const { contents, rules, party, tables, settings, seed } = stocking;
-  const looting = { contents, rules, party, tables, treasure: stockSettings(contents.settings ?? {}, settings).treasure };
-  const found = findLoot(looting, mulberry32(seed), 1, from);
+  const filling = begin({ pins: [] }, stocking);
+  const found = findLoot(looting(filling), filling.random, 1, from);
   return found.slice(0, from ? MOST_ROWS : 1);
 }

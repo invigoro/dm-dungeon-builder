@@ -6,3 +6,6 @@ export const RULES_NAMES: Readonly<Record<Rules, string>> = {
   'dnd-2024': 'D&D 2024',
   other: 'Another game',
 };
+
+/** What another game's money is called if the game master doesn't say. */
+export const USUAL_MONEY = 'coins';

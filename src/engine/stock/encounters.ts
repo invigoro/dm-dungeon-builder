@@ -28,7 +28,7 @@ export function measure(creatures: readonly Creature[], party: Party, rules: Rul
 }
 
 /** The most creatures there are in one, as more than this is a chore to run. */
-const MOST = 8;
+export const MOST = 8;
 
 export interface Encounter {
   creatures: Creature[];

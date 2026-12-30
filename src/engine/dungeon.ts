@@ -78,6 +78,14 @@ export interface Dungeon {
   rules: Rules;
   /** Who it's for: how many characters there are, and of what level. */
   party: Party;
+  /** What money's called in another game, or '' for the usual. D&D has its own. */
+  money: string;
+  /** Whether creatures, and loot, are made up only from the game master's own lists, rather than from those and the rules'. */
+  own: Readonly<Record<'creatures' | 'loot', boolean>>;
+  /** Which of the game master's lists it's made up from, by their ids, where that isn't as the list itself says. */
+  lists: Readonly<Record<string, boolean>>;
+  /** The edition that some of what's in it may be from still, since its rules were changed. */
+  was: Rules | null;
   /** From the top down. */
   levels: readonly Level[];
 }
@@ -94,7 +102,9 @@ export const MOST_LEVELS = 30;
 export const MOST_ROOMS = 500;
 
 /** The longest each piece of writing may be. */
-export const LONGEST = { title: 100, name: 100, readAloud: 4000, notes: 10_000, unit: 10 } as const;
+export const LONGEST = { title: 100, name: 100, readAloud: 4000, notes: 10_000, unit: 10, money: 20 } as const;
+/** The most of the game master's lists that a dungeon says anything about. */
+export const MOST_LISTS = 200;
 
 /** A fresh id, for a dungeon or a level. */
 export const newId = (): string => Array.from(crypto.getRandomValues(new Uint8Array(12)), (byte) => byte.toString(36).padStart(2, '0')).join('').slice(0, 20);
@@ -124,8 +134,11 @@ export function newLevel(kind: GridKind, width: number, height: number, name = '
   };
 }
 
-export function newDungeon({ title = '', kind = 'square', width = SIZES[0].size, height = width, rules = RULES[0], party = FIRST_PARTY }: { title?: string; kind?: GridKind; width?: number; height?: number; rules?: Rules; party?: Party } = {}): Dungeon {
-  return { id: newId(), title, rules, party, levels: [newLevel(kind, width, height)] };
+/** What a dungeon has that's seldom changed. One from before there were any gets the same. */
+export const AS_USUAL = { money: '', own: { creatures: false, loot: false }, lists: {}, was: null } satisfies Partial<Dungeon>;
+
+export function newDungeon({ title = '', kind = 'square', width = SIZES[0].size, height = width, rules = RULES[0], money = '', party = FIRST_PARTY }: { title?: string; kind?: GridKind; width?: number; height?: number; rules?: Rules; money?: string; party?: Party } = {}): Dungeon {
+  return { id: newId(), title, rules, party, ...AS_USUAL, money, levels: [newLevel(kind, width, height)] };
 }
 
 export const levelOf = ({ levels }: Pick<Dungeon, 'levels'>, id: string): Level | null => levels.find((level) => level.id === id) ?? null;

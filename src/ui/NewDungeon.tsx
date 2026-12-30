@@ -1,20 +1,22 @@
-import { useEffect, useId, useState } from 'react';
-import { LONGEST, newDungeon, SIZES, type Dungeon, type Rules } from '../engine/dungeon';
+import { useId, useState } from 'react';
+import { LONGEST, newDungeon, SIZES, type Dungeon } from '../engine/dungeon';
 import { generate } from '../engine/generate/generate';
+import { canRoll } from '../engine/loot/tables';
 import type { Preset } from '../engine/generate/settings';
-import { readParty, readRules } from '../engine/read';
+import type { Party } from '../engine/rules';
+import { canMeet } from '../engine/stock/rosters';
 import { fill } from '../engine/stock/stock';
 import type { GridKind } from '../engine/topology/topology';
 import { randomSeed } from '../kit/rng';
-import { load, store } from '../kit/storage';
 import { PRESETS } from '../presets';
 import { supplies } from '../rules';
-import { RULES_NAMES } from '../rules/names';
 import { IconCredit } from './IconCredit';
 import { iconMask } from './IconPicker';
 import { PartyFields } from './PartyFields';
+import { RulesFields, type Game } from './RulesFields';
+import { rosters as rosterStore } from './rosters';
 import { SizePicker, type Size } from './SizePicker';
-import { useTables } from './tables';
+import { tables as tableStore } from './tables';
 
 const BY_HAND = 'pencil-ruler';
 const PICTURES = [...PRESETS.map((preset) => preset.icon), BY_HAND];
@@ -24,13 +26,16 @@ const KINDS: readonly { kind: GridKind; name: string; says: string }[] = [
   { kind: 'hex', name: 'Hexes', says: 'for caves and open country' },
 ];
 
-/** Where the party and the rules are remembered, as they're likely to be the same next time. */
-const [PARTY, RULES_USED] = ['party', 'rules'];
-/** What there is to choose from so far. */
-const CHOICES = ['dnd-2014', 'dnd-2024'] as const satisfies readonly Rules[];
+interface NewDungeonProps {
+  game: Game;
+  onGame(game: Game): void;
+  party: Party;
+  onParty(party: Party): void;
+  onStart(dungeon: Dungeon): void;
+}
 
-/** Starting a dungeon: what to generate, if anything, its title, its grid, and how big its first level is. */
-export function NewDungeon({ onStart }: { onStart(dungeon: Dungeon): void }) {
+/** Starting a dungeon: what to generate, if anything, its title, its grid, the rules it's for, and how big its first level is. */
+export function NewDungeon({ game, onGame, party, onParty, onStart }: NewDungeonProps) {
   const id = useId();
   const [title, setTitle] = useState('');
   /** What to generate, or null to draw it all by hand. */
@@ -38,20 +43,18 @@ export function NewDungeon({ onStart }: { onStart(dungeon: Dungeon): void }) {
   const [kind, setKind] = useState<GridKind>('square');
   const [size, setSize] = useState<Size | null>({ width: SIZES[0].size, height: SIZES[0].size });
   const [filling, setFilling] = useState(true);
-  const [party, setParty] = useState(() => readParty(load(PARTY)));
-  const [rules, setRules] = useState(() => readRules(load(RULES_USED)));
-  const { tables } = useTables();
-  useEffect(() => store(PARTY, party), [party]);
-  useEffect(() => store(RULES_USED, rules), [rules]);
+  const { lists: tables } = tableStore.use();
+  const { lists: rosters } = rosterStore.use();
+  const isOther = game.rules === 'other';
 
   async function start(size: Size) {
-    const dungeon = newDungeon({ title: title.trim(), kind, rules, party, ...size });
+    const dungeon = newDungeon({ title: title.trim(), kind, ...game, party, ...size });
     if (!preset) return onStart(dungeon);
     const level = generate({ ...dungeon.levels[0], name: preset.name }, { preset, seed: randomSeed() });
     // If the rules can't be fetched, it opens with nothing in it, and can be filled there.
-    const ready = filling ? await supplies(dungeon.rules).catch(() => null) : null;
+    const ready = filling ? await supplies(dungeon.rules, dungeon.money).catch(() => null) : null;
     const contents = ready?.contents[preset.id];
-    const filled = ready && contents ? fill(level, { preset: preset.id, contents, rules: ready.rules, party, tables, settings: {}, seed: randomSeed() }) : level;
+    const filled = ready && contents ? fill(level, { preset: preset.id, contents, rules: ready.rules, party, tables, rosters, kinds: PRESETS, settings: {}, seed: randomSeed() }) : level;
     onStart({ ...dungeon, levels: [filled] });
   }
 
@@ -93,23 +96,24 @@ export function NewDungeon({ onStart }: { onStart(dungeon: Dungeon): void }) {
           <label className="check">
             <input type="checkbox" checked={filling} onChange={(event) => setFilling(event.target.checked)} />
             <span>
-              <strong>Fill it</strong> with encounters, traps and loot,
+              <strong>Fill it</strong> with encounters, traps and loot{!isOther && ','}
             </span>
           </label>
         )}
-        <span>{preset ? 'for' : 'For'}</span>
-        <PartyFields party={party} onChange={setParty} />
+        {!isOther && (
+          <>
+            <span>{preset ? 'for' : 'For'}</span>
+            <PartyFields party={party} onChange={onParty} />
+          </>
+        )}
       </div>
-      <div className="row">
-        <label htmlFor={`${id}-rules`}>Rules</label>
-        <select id={`${id}-rules`} value={rules} onChange={(event) => setRules(event.target.value as Rules)}>
-          {CHOICES.map((each) => (
-            <option key={each} value={each}>
-              {RULES_NAMES[each]}
-            </option>
-          ))}
-        </select>
-      </div>
+      <RulesFields game={game} onRules={(rules) => onGame({ ...game, rules })} onMoney={(money) => onGame({ ...game, money })} />
+      {isOther && (
+        <p className="hint">
+          Its creatures and loot come only from your own lists, further down this page.
+          {preset && filling && !(rosters.some((roster) => roster.mixed && canMeet(roster)) && tables.some((table) => table.mixed && canRoll(table))) && ' Until there are some of each, their places are left for you to fill in.'}
+        </p>
+      )}
       <SizePicker cells={kind === 'hex' ? 'hexes' : 'squares'} onPick={setSize}>
         <button type="submit" className="primary" disabled={!size}>
           {preset ? 'Generate' : 'Start drawing'}

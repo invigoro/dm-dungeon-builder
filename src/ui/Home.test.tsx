@@ -13,7 +13,7 @@ import { rules as rules2024 } from '../rules/dnd-2024';
 import { fakeIconFetch } from '../test/icons';
 import { entryOf } from './editor/saver';
 import { Home } from './Home';
-import { forgetTables } from './tables';
+import { tables } from './tables';
 
 const mill = newDungeon({ title: 'The drowned mill', width: 10 });
 const barrow = newDungeon({ title: '', kind: 'hex', width: 10 });
@@ -27,7 +27,7 @@ afterEach(() => {
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
   localStorage.clear();
-  forgetTables();
+  tables.forget();
 });
 
 function open() {
@@ -102,7 +102,7 @@ describe('a new dungeon', () => {
     await tableShelf.keep({ id: 'mine', title: 'Mine', saved: 1, data: table }, null);
     const onStart = open();
     await screen.findByRole('button', { name: /^Mine/ });
-    fireEvent.change(screen.getByLabelText('Size'), { target: { value: '80' } });
+    fireEvent.change(screen.getByLabelText('Size'), { target: { value: '70' } });
     fireEvent.click(screen.getByRole('button', { name: 'Generate' }));
     expect(JSON.stringify((await started(onStart)).levels[0].pins)).toContain('A tooth of my own');
   });
@@ -193,6 +193,18 @@ describe('the dungeons kept here', () => {
     fireEvent.click(screen.getByRole('button', { name: /Export them all/ }));
     await waitFor(() => expect(files).toHaveLength(1));
     expect(readExport(files[0])).toMatchObject({ dungeons: [{ id: mill.id }], tables: [{ id: 'gems', data: table }] });
+  });
+
+  it('all go to a file, though another tab has only just added one', async () => {
+    await keep(entryOf(mill, 1), null);
+    const files: Blob[] = [];
+    vi.stubGlobal('URL', Object.assign(URL, { createObjectURL: (blob: Blob) => (files.push(blob), 'blob:'), revokeObjectURL: () => {} }));
+    open();
+    await screen.findByRole('link', { name: 'The drowned mill' });
+    await keep(entryOf(barrow, 2), null);
+    fireEvent.click(screen.getByRole('button', { name: /Export them all/ }));
+    await waitFor(() => expect(files).toHaveLength(1));
+    expect(readExport(await files[0].text())!.dungeons.map(({ id }) => id).sort()).toEqual([mill.id, barrow.id].sort());
   });
 
   it('says so when the browser won’t keep anything', async () => {

@@ -7,7 +7,7 @@ import { addPin, writeDetails } from '../../engine/edit';
 import { detailsOf, type Item } from '../../engine/pins';
 import { tableShelf } from '../../kit/library';
 import { click, made, openFilled, openPin, write } from '../../test/filling';
-import { forgetTables, saveTables } from '../tables';
+import { tables } from '../tables';
 
 beforeEach(() => {
   vi.stubGlobal('indexedDB', new IDBFactory());
@@ -16,7 +16,7 @@ afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
-  forgetTables();
+  tables.forget();
 });
 
 describe('a pin that’s been made up', () => {
@@ -119,7 +119,7 @@ describe('loot', () => {
     const { saved } = await withPin('loot', withItems);
     click('Keep item 1 in Your items');
     await waitFor(() => expect(screen.getByRole('button', { name: 'Keep item 1 in Your items' })).toHaveAttribute('aria-pressed', 'true'));
-    await saveTables();
+    await tables.save();
     expect((await tableShelf.entry('your-items'))?.data).toMatchObject({ mixed: true, rows: [{ name: 'The Marrow crown', worth: '500 gp' }] });
     write('Rolled on', 'mine');
     click(/One more/);

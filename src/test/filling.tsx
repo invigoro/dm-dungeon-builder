@@ -14,8 +14,8 @@ import { entryOf } from '../ui/editor/saver';
 
 const party = { size: 4, level: 3 };
 /** A generated level with nothing in it, or filled. */
-export function made(filled: boolean, preset = 'dungeon', seed = 4): Dungeon {
-  const dungeon = newDungeon({ title: 'The old keep', width: 24, party });
+export function made(filled: boolean, preset = 'dungeon', seed = 4, of: Parameters<typeof newDungeon>[0] = {}): Dungeon {
+  const dungeon = newDungeon({ title: 'The old keep', width: 24, party, ...of });
   const level = generate(dungeon.levels[0], { preset: presetOf(preset)!, seed });
   return { ...dungeon, levels: [filled ? fill(level, { preset, contents: CONTENTS[preset], rules, party, tables: [], settings: {}, seed }) : level] };
 }

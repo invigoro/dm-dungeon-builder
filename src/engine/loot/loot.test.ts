@@ -1,20 +1,21 @@
 import { describe, expect, it } from 'vitest';
 import { mulberry32 } from '../../kit/rng';
+import { PRESETS } from '../../presets';
 import { CONTENTS } from '../../presets/contents';
 import { rules } from '../../rules/dnd-2014';
 import { newLevel } from '../dungeon';
 import { addPin, writeDetails } from '../edit';
 import { HIGHEST_LEVEL } from '../rules';
 import { findLoot, insteadOf, rarityOf, tallyOf, type Looting } from './loot';
-import { moneyIn } from './money';
-import { item, type LootTable } from './tables';
+import { hasMoney, isMoney, moneyIn, priced } from './money';
+import { BLANK_ROW, item, type LootTable } from './tables';
 
-const looting = (more: Partial<Looting> = {}): Looting => ({ contents: CONTENTS.dungeon, rules, party: { size: 4, level: 3 }, tables: [], treasure: 50, ...more });
+const looting = (more: Partial<Looting> = {}): Looting => ({ contents: CONTENTS.dungeon, rules, party: { size: 4, level: 3 }, tables: [], only: false, place: 'dungeon', kinds: PRESETS, treasure: 50, ...more });
 const many = (from: Looting, share = 1, times = 400) => Array.from({ length: times }, (_, seed) => findLoot(from, mulberry32(seed), share));
 /** What a find comes to, on average. */
 const worth = (finds: readonly ReturnType<typeof findLoot>[]) => finds.flat().reduce((sum, each) => sum + (rarityOf(each, rules) ? 0 : moneyIn(each.worth, rules.money)), 0) / finds.length;
 
-const table: LootTable = { id: 'mine', name: 'Mine', mixed: true, rows: [{ weight: '', name: 'A tooth of my own', worth: '3 gp' }] };
+const table: LootTable = { id: 'mine', name: 'Mine', mixed: true, places: [], rows: [{ ...BLANK_ROW, name: 'A tooth of my own', worth: '3 gp' }] };
 
 describe('random loot', () => {
   it('always has something in it, and most of it’s worth having', () => {
@@ -75,5 +76,39 @@ describe('the tally', () => {
     level = writeDetails(addPin(level, 5, 'note'), 2, 'loot', { items });
     expect(tallyOf([level], rules)).toEqual({ worth: 47, magic: { 'very rare': 1, uncommon: 1 } });
     expect(tallyOf([level, level], rules).worth).toBe(94);
+  });
+});
+
+describe('money', () => {
+  it('can be called anything, and written before its number', () => {
+    const [crowns, pounds] = [{ unit: 'crowns', coins: { crowns: 1, crown: 1 } }, { unit: '£', coins: { '£': 1 } }];
+    expect([priced('25', crowns), priced('1,000', pounds)]).toEqual(['25 crowns', '£1,000']);
+    expect(['25 crowns', '1 Crown and 3 crowns', '3 crownsworth', '25', '12 gp'].map((text) => moneyIn(text, crowns))).toEqual([25, 4, 0, 0, 0]);
+    expect(['£25', '£1,000 and £ 5', '12 £', 'No. 5', 'about £2.50, or 3 more'].map((text) => moneyIn(text, pounds))).toEqual([25, 1005, 12, 0, 2.5]);
+    expect([isMoney('£5 and £6', pounds), isMoney('5 pence', pounds), isMoney('5 crowns', crowns), isMoney('5', crowns)]).toEqual([true, false, true, false]);
+    expect([hasMoney('£2d6', pounds), hasMoney('2d6 crowns', crowns), hasMoney('a crown', crowns)]).toEqual([true, true, false]);
+    // One with marks that mean something else to a computer, or with none at all.
+    expect([moneyIn('5 $(x) and 3', { unit: '$(x)', coins: { '$(x)': 1 } }), moneyIn('5 gp', { unit: '', coins: {} })]).toEqual([5, 0]);
+  });
+});
+
+describe('loot from the game master’s tables alone', () => {
+  const only = (more: Partial<Looting> = {}) => looting({ only: true, tables: [table], ...more });
+  it('has nothing else in it, and more where there’s more to find', () => {
+    const names = (from: Looting) => new Set(many(from).flat().map(({ name }) => name));
+    expect(names(only())).toEqual(new Set(['A tooth of my own']));
+    expect(many(only({ tables: [] }), 1, 20).flat()).toEqual([]);
+    expect(many(only({ tables: [{ ...table, mixed: false }] }), 1, 20).flat()).toEqual([]);
+    expect(many(only(), 3).flat().length).toBeGreaterThan(many(only()).flat().length * 1.5);
+    expect(many(only({ treasure: 100 })).flat().length).toBeGreaterThan(many(only({ treasure: 0 })).flat().length * 1.5);
+    expect(insteadOf(item('A crown', '500 gp'), only(), mulberry32(1))[0].name).toBe('A tooth of my own');
+    expect(insteadOf(item('A crown', '500 gp'), only({ tables: [] }), mulberry32(1))[0].name).toBe('A crown');
+  });
+
+  it('is only what’s found there, and seldom the same thing twice', () => {
+    const rows = ['A', 'B', 'C', 'D', 'E', 'F'].map((name) => ({ ...BLANK_ROW, name, where: name < 'D' ? '' : 'forest' }));
+    const finds = many(only({ tables: [{ ...table, rows }, { ...table, id: 'woods', places: ['forest'], rows: [{ ...BLANK_ROW, name: 'A leaf' }] }] }), 1);
+    expect(new Set(finds.flat().map(({ name }) => name))).toEqual(new Set(['A', 'B', 'C']));
+    expect(finds.filter((found) => found.length <= 3 && new Set(found.map(({ name }) => name)).size < found.length).length).toBeLessThan(8);
   });
 });

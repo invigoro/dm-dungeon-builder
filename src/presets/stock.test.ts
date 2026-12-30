@@ -4,15 +4,17 @@ import { checkDungeon } from '../engine/check';
 import { newLevel, newDungeon, type Level } from '../engine/dungeon';
 import { addPin, addRoom, lock, lockPin, movePin, paint, writePin } from '../engine/edit';
 import { generate, rerollOnly, rerollRoom } from '../engine/generate/generate';
-import type { LootTable } from '../engine/loot/tables';
-import { BLANK, detailsOf, longest, pinTitle, type Item, type Pin } from '../engine/pins';
+import { BLANK_ROW, type LootTable } from '../engine/loot/tables';
+import { BLANK, detailsOf, isBlank, longest, pinTitle, type Item, type Pin } from '../engine/pins';
 import { readDungeon, writeDungeon } from '../engine/read';
 import { measure } from '../engine/stock/encounters';
 import { anotherItem, canMakeUp, fill, isLoose, makeUpPin, refill, rerollItem, type Stocking } from '../engine/stock/stock';
+import { BLANK_CREATURE, type Roster } from '../engine/stock/rosters';
 import { gridOf } from '../engine/topology/grid';
 import { GRID_KINDS } from '../engine/topology/topology';
 import { rules } from '../rules/dnd-2014';
 import { rules as rules2024 } from '../rules/dnd-2024';
+import { rulesFor } from '../rules/other';
 import { PRESETS, presetOf } from '.';
 import { CONTENTS } from './contents';
 
@@ -216,7 +218,7 @@ describe('making up one pin', () => {
   });
 
   it('keeps what’s locked among its loot, and rolls on the table it’s from', () => {
-    const table: LootTable = { id: 'mine', name: 'Mine', mixed: false, rows: [{ weight: '', name: 'A tooth of my own', worth: '3 gp' }] };
+    const table: LootTable = { id: 'mine', name: 'Mine', mixed: false, places: [], rows: [{ ...BLANK_ROW, name: 'A tooth of my own', worth: '3 gp' }] };
     const pin = kinds(level, 'loot')[0];
     const crown: Item = { name: 'The crown of the Marrow King', worth: '500 gp', locked: true };
     const own = { ...level, pins: level.pins.map((each) => (each === pin ? { ...pin, more: { loot: { ...detailsOf(pin, 'loot'), items: [crown, { ...crown, name: 'Dross', locked: false }], from: 'mine' } } } : each)) };
@@ -237,5 +239,57 @@ describe('making up one pin', () => {
     const [more] = anotherItem(stocking('dungeon', 8));
     expect(more.name.length).toBeGreaterThan(0);
     expect(more.name.length).toBeLessThanOrEqual(longest('name'));
+  });
+});
+
+describe('the game master’s own lists', () => {
+  const creatures: Roster = { id: 'mine', name: 'Mine', mixed: true, places: [], rows: [{ ...BLANK_CREATURE, name: 'Old Marrow', danger: 'high', note: 'p. 9' }, { ...BLANK_CREATURE, count: '3', name: 'reed men', danger: 'low' }, { ...BLANK_CREATURE, count: '2d4', name: 'eels', danger: 'moderate' }] };
+  const loot: LootTable = { id: 'loot', name: 'Loot', mixed: true, places: [], rows: [{ ...BLANK_ROW, name: 'A tooth of my own', worth: '3 shells' }, { ...BLANK_ROW, name: 'A reed flute' }] };
+  const lists = { rosters: [creatures], tables: [loot], kinds: PRESETS };
+  const names = (levels: readonly Level[], of: 'encounter' | 'loot') => levels.flatMap((level) => kinds(level, of).flatMap((pin) => (of === 'encounter' ? detailsOf(pin, 'encounter').creatures : detailsOf(pin, 'loot').items).map(({ name }) => name)));
+  const filledWith = (more: Partial<Stocking>, times = 12) => Array.from({ length: times }, (_, seed) => fill(made('square', 'dungeon', seed), stocking('dungeon', seed, more)));
+
+  it('are found beside the rules’ own', () => {
+    const [who, what] = [names(filledWith(lists), 'encounter'), names(filledWith(lists), 'loot')];
+    for (const [all, mine] of [[who, 'Old Marrow'], [what, 'A tooth of my own']] as const) {
+      expect(all).toContain(mine);
+      expect(all.filter((name) => /Marrow|reed|eels|of my own/.test(name)).length).toBeLessThan(all.length * 0.6);
+    }
+    const none = { ...lists, rosters: [{ ...creatures, mixed: false }], tables: [{ ...loot, mixed: false }] };
+    expect([...names(filledWith(none), 'encounter'), ...names(filledWith(none), 'loot')].filter((name) => /Marrow|reed|eels|of my own/.test(name))).toEqual([]);
+  });
+
+  it('can be all there is, as hard as each says', () => {
+    const levels = filledWith({ ...lists, own: { creatures: true, loot: true } });
+    expect(new Set(names(levels, 'encounter'))).toEqual(new Set(['Old Marrow', 'reed men', 'eels']));
+    expect(new Set(names(levels, 'loot'))).toEqual(new Set(['A tooth of my own', 'A reed flute']));
+    // The last room has the worst of them, and what's known about it is in its notes.
+    const worst = levels.flatMap((level) => level.pins.find((pin) => pin.kind === 'encounter' && detailsOf(pin, 'encounter').hard === 'high') ?? []);
+    expect(worst.length).toBeGreaterThanOrEqual(10);
+    for (const pin of worst) expect([pin.notes, detailsOf(pin, 'encounter').doing === '']).toEqual(['p. 9', false]);
+  });
+
+  it('are everything in another game, which has places left to fill in without them', () => {
+    const rules = rulesFor('shells');
+    const level = fill(made('square', 'dungeon', 3), stocking('dungeon', 3, { rules, ...lists }));
+    expect(new Set([...names([level], 'encounter'), ...names([level], 'loot')])).toEqual(new Set(['Old Marrow', 'reed men', 'eels', 'A tooth of my own', 'A reed flute']));
+    expect(JSON.stringify(level.pins)).not.toMatch(/\bDC\b|\dd\d|\bgp\b/);
+    const bare = fill(made('square', 'dungeon', 3), stocking('dungeon', 3, { rules }));
+    const empty = kinds(bare, 'encounter');
+    expect(empty.length).toBeGreaterThan(2);
+    expect(empty.every(isBlank)).toBe(true);
+    expect(empty.map((pin) => detailsOf(pin, 'encounter').hard)).toContain('high');
+    expect(names([bare], 'loot')).toEqual([]);
+    // Once there's a list, one that's blank is made up as hard as it says it should be.
+    const high = empty.find((pin) => detailsOf(pin, 'encounter').hard === 'high')!;
+    const now = makeUpPin(bare, high.id, stocking('dungeon', 5, { rules, ...lists })).pins.find(({ id }) => id === high.id)!;
+    expect(detailsOf(now, 'encounter').creatures).toMatchObject([{ name: 'Old Marrow' }]);
+  });
+
+  it('take no time to look through, however long they are', () => {
+    const long: Roster = { ...creatures, rows: Array.from({ length: 500 }, (_, i) => ({ ...BLANK_CREATURE, name: `Creature ${i}`, danger: i % 2 ? '1/4' : 'low', where: i % 3 ? 'dungeon, cave' : '' })) };
+    const start = performance.now();
+    fill(made('square', 'dungeon', 1), stocking('dungeon', 1, { ...lists, rosters: [long, { ...long, id: 'b' }, { ...long, id: 'c' }], own: { creatures: true, loot: true } }));
+    expect(performance.now() - start).toBeLessThan(1500);
   });
 });

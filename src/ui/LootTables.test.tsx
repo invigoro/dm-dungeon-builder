@@ -2,22 +2,24 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { IDBFactory } from 'fake-indexeddb';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { LootTable } from '../engine/loot/tables';
+import { BLANK_ROW, type LootTable } from '../engine/loot/tables';
+import { MOST_LINES } from '../engine/stock/lists';
 import { tableShelf } from '../kit/library';
 import { rules } from '../rules/dnd-2014';
 import { LootTables } from './LootTables';
-import { findTables, forgetTables, keepItem, saveTables } from './tables';
+import { keepItem, tables } from './tables';
 
 beforeEach(() => {
   vi.stubGlobal('indexedDB', new IDBFactory());
 });
-afterEach(() => {
+afterEach(async () => {
   cleanup();
+  await tables.save();
   vi.unstubAllGlobals();
-  forgetTables();
+  tables.forget();
 });
 
-const gems: LootTable = { id: 'gems', name: 'Gems', mixed: false, rows: [{ weight: '', name: 'Ruby', worth: '50 gp' }] };
+const gems: LootTable = { id: 'gems', name: 'Gems', mixed: false, places: [], rows: [{ ...BLANK_ROW, name: 'Ruby', worth: '50 gp' }] };
 const click = (name: string | RegExp) => fireEvent.click(screen.getByRole('button', { name }));
 const write = (label: string, value: string) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
 const kept = async (id: string) => (await tableShelf.entry(id))?.data as LootTable | undefined;
@@ -38,14 +40,42 @@ describe('loot tables', () => {
     write('How often, line 2', '0');
     click('🎲 Try it');
     expect(screen.getByRole('status', { name: 'Rolled' })).toHaveTextContent('Ruby (50 gp); Ruby (50 gp)');
-    fireEvent.click(screen.getByLabelText('Mix it into random loot'));
-    await saveTables();
+    fireEvent.click(screen.getByLabelText('Use it in every dungeon'));
+    await tables.save();
     const all = (await tableShelf.entries()).map(({ data }) => data as LootTable);
     expect(all.find(({ name }) => name === 'Hoard')).toMatchObject({ mixed: false, rows: [{ weight: '', name: '2 [Gems]', worth: '' }, { weight: '0', name: 'A bone flute', worth: '' }] });
   });
 
+  it('come from a spreadsheet’s file, and suit only some kinds of place', async () => {
+    await open();
+    click('+ Loot table');
+    const pick = (text: string, name: string) => fireEvent.change(screen.getByLabelText('From a file'), { target: { files: [new File([text], name)] } });
+    pick('Item,Value (gp),Terrain,Page\nRuby,50,cave,p. 3\nPearl,30,the sea,\n', 'Drowned things.csv');
+    await waitFor(() => expect(screen.getByLabelText('Worth, line 1')).toHaveValue('50 gp'));
+    expect(screen.getByLabelText('The table’s name')).toHaveValue('Drowned things');
+    expect(screen.getByLabelText('Where it suits, line 1')).toHaveValue('cave');
+    expect(screen.getByText(/no kind of place here called the sea/)).toBeInTheDocument();
+    fireEvent.click(screen.getByLabelText('Forest'));
+    fireEvent.click(screen.getByLabelText('Cave'));
+    expect(screen.getByText('Suits a cave and forest')).toBeInTheDocument();
+    await tables.save();
+    expect((await tableShelf.entries()).map(({ data }) => data)).toMatchObject([{ places: ['forest', 'cave'], rows: [{ name: 'Ruby', note: 'p. 3' }, { name: 'Pearl', where: 'the sea' }] }]);
+    pick(' \n', 'empty.csv');
+    expect(await screen.findByText(/nothing in that file/)).toBeInTheDocument();
+  });
+
+  it('hold so many lines, and say when there were more', async () => {
+    await open(gems);
+    click(/^Gems/);
+    const text = Array.from({ length: MOST_LINES + 3 }, (_, i) => `Thing ${i}`).join('\n');
+    fireEvent.paste(screen.getByLabelText('What it is, line 2'), { clipboardData: { getData: () => text } });
+    expect(screen.getByText(/so the last 4 were left out/)).toBeInTheDocument();
+    await tables.save();
+    expect((await kept('gems'))?.rows).toHaveLength(MOST_LINES);
+  });
+
   it('say when they name a table that isn’t there', async () => {
-    await open({ ...gems, rows: [{ weight: '', name: '[Rings]', worth: '' }] });
+    await open({ ...gems, rows: [{ ...BLANK_ROW, name: '[Rings]' }] });
     click(/^Gems/);
     expect(screen.getByText(/no table called Rings/)).toBeInTheDocument();
   });
@@ -60,7 +90,7 @@ describe('loot tables', () => {
     // One in the middle goes after its line, and a single line's pasted as usual.
     paste(1, 'Jade\nOnyx');
     paste(1, 'Only this');
-    await saveTables();
+    await tables.save();
     expect((await kept('gems'))?.rows.map(({ name }) => name)).toEqual(['Ruby', 'Jade', 'Onyx', 'Opal', 'Quartz']);
   });
 
@@ -80,12 +110,12 @@ describe('loot tables', () => {
     click(/^Gems/);
     await tableShelf.keep({ id: 'gems', title: 'Gems', saved: 9, data: { ...gems, name: 'Better gems' } }, 1);
     write('What it is, line 1', 'Garnet');
-    await saveTables();
+    await tables.save();
     expect(await screen.findByText(/was changed in another tab/)).toBeInTheDocument();
     expect(screen.getByLabelText('The table’s name')).toHaveValue('Better gems');
     // It carries on from there.
     write('What it is, line 1', 'Garnet');
-    await saveTables();
+    await tables.save();
     expect(await kept('gems')).toMatchObject({ name: 'Better gems', rows: [{ name: 'Garnet' }] });
   });
 
@@ -103,9 +133,9 @@ describe('loot tables', () => {
     await keepItem(cup);
     await keepItem({ ...cup, name: 'Gold cup' });
     const list = screen.getByRole('list', { name: 'Loot tables' });
-    await waitFor(() => expect(within(list).getByRole('button', { name: /^Your items/ })).toHaveTextContent('2 lines, mixed in'));
-    await saveTables();
-    expect((await kept('your-items'))?.rows).toEqual([{ weight: '', name: 'Silver cup', worth: '5 gp' }, { weight: '', name: 'Gold cup', worth: '5 gp' }]);
+    await waitFor(() => expect(within(list).getByRole('button', { name: /^Your items/ })).toHaveTextContent('2 lines, in use'));
+    await tables.save();
+    expect((await kept('your-items'))?.rows).toMatchObject([{ name: 'Silver cup', worth: '5 gp' }, { name: 'Gold cup', worth: '5 gp' }]);
   });
 
   it('say so when the browser won’t keep them, and last as long as the page', async () => {
@@ -114,8 +144,8 @@ describe('loot tables', () => {
     expect(await screen.findByText(/won’t keep them/)).toBeInTheDocument();
     click('+ Loot table');
     write('The table’s name', 'Hoard');
-    await saveTables();
-    await findTables();
+    await tables.save();
+    await tables.find();
     expect(screen.getByLabelText('The table’s name')).toHaveValue('Hoard');
   });
 });

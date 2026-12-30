@@ -112,6 +112,8 @@ function shelf(name: string): Shelf {
 export const { entries, entry, keep, forget, addAll } = shelf('dungeons');
 /** The game master's loot tables, which any dungeon can use. */
 export const tableShelf = shelf('loot-tables');
+/** The game master's lists of creatures. */
+export const rosterShelf = shelf('creature-lists');
 
 /** Asks the browser not to clear what's kept here when it runs short of space. It may say no. */
 export async function askToKeep(): Promise<void> {
@@ -126,17 +128,21 @@ export async function askToKeep(): Promise<void> {
 export interface Exported {
   dungeons: readonly Entry[];
   tables: readonly Entry[];
+  /** Lists of creatures. */
+  creatures: readonly Entry[];
 }
 
-/** Dungeons as a file, and loot tables if there are any, to keep or to move to another browser. */
-export const exportFile = (dungeons: readonly Entry[], tables: readonly Entry[] = []) => JSON.stringify({ format: 'dungeons', v: 1, dungeons, ...(tables.length > 0 && { tables }) }, null, 1);
+/** Dungeons as a file, and the game master's own lists if there are any, to keep or to move to another browser. */
+export const exportFile = (dungeons: readonly Entry[], tables: readonly Entry[] = [], creatures: readonly Entry[] = []) =>
+  JSON.stringify({ format: 'dungeons', v: 1, dungeons, ...(tables.length > 0 && { tables }), ...(creatures.length > 0 && { creatures }) }, null, 1);
 
 /** What's in a file, or null if it isn't one of this site's. */
 export function readExport(text: string): Exported | null {
   try {
     const data = JSON.parse(text);
     if (data?.format !== 'dungeons' || data.v !== 1 || !Array.isArray(data.dungeons)) return null;
-    return { dungeons: data.dungeons.filter(isEntry), tables: Array.isArray(data.tables) ? data.tables.filter(isEntry) : [] };
+    const entriesIn = (list: unknown) => (Array.isArray(list) ? list.filter(isEntry) : []);
+    return { dungeons: entriesIn(data.dungeons), tables: entriesIn(data.tables), creatures: entriesIn(data.creatures) };
   } catch {
     return null;
   }

@@ -823,6 +823,62 @@ details[open] > summary {
   margin-left: 1rem;
 }
 
+/* One whose lines have more to them than fits across. Where there's the width, there are two rows of it. */
+.list-rows:has(.wrapped) {
+  container-type: inline-size;
+}
+
+.list-row.wrapped {
+  position: relative;
+  flex-wrap: wrap;
+  padding: 0 2rem 0.45rem 0;
+}
+
+.list-row.wrapped input {
+  flex: 1 0 100%;
+}
+
+.list-row.wrapped input.half,
+.list-row.wrapped input.side {
+  flex: 1 0 calc(50% - 0.3rem);
+}
+
+.list-row.wrapped input.third {
+  flex: 1 0 calc(33.3% - 0.3rem);
+}
+
+.list-row.wrapped input:not(:first-child) {
+  font-size: 0.9rem;
+}
+
+.list-row.wrapped .remove {
+  position: absolute;
+  top: 0;
+  right: 0;
+}
+
+@container (min-width: 36rem) {
+  .list-row.wrapped input.side {
+    flex: 1 0 40%;
+  }
+
+  .list-row.wrapped input:first-child {
+    flex: 3 0 45%;
+  }
+
+  .list-row.wrapped input.half,
+  .list-row.wrapped input.third {
+    flex: 1 0 15%;
+  }
+}
+
+.places-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.2rem 1rem;
+  padding: 0.4rem 0;
+}
+
 .item-buttons {
   display: flex;
   grid-column: 2 / 4;
@@ -856,20 +912,32 @@ details[open] > summary {
   gap: 0.4rem 0.5rem;
 }
 
-.table-editor {
+/* A name and its box, which stay together when a row wraps. */
+.labelled {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-width: 0;
+}
+
+.labelled input {
+  min-width: 0;
+}
+
+.list-editor {
   margin: 0.4rem 0 1rem;
   padding: 0.75rem;
   border: 1px solid var(--line);
   border-radius: 8px;
 }
 
-.loot-tables {
+.own-lists {
   display: flex;
   flex-direction: column;
   gap: 0.6rem;
 }
 
-.loot-tables > p {
+.own-lists > p {
   margin: 0;
 }
 

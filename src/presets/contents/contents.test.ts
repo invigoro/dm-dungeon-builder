@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { isIconName } from '../../kit/iconNames';
 import { mulberry32 } from '../../kit/rng';
 import { longest } from '../../engine/pins';
-import { rules } from '../../rules/dnd-2014';
+import { rules as dnd } from '../../rules/dnd-2014';
+import { rulesFor } from '../../rules/other';
 import { EVERY_ICON } from '../../test/everyIcon';
 import { PRESETS } from '..';
 import { CONTENTS } from '.';
@@ -30,7 +31,7 @@ describe.each(PRESETS.map((preset) => [preset.id, preset] as const))('what a %s 
     for (const [name, least, most] of valuables) expect(name.length <= longest('name') && least >= 1 && most > least, name).toBe(true);
   });
 
-  it('asks only for tests that the rules have', () => {
+  it.each([dnd, rulesFor('')])('asks only for tests that $id’s rules have', (rules) => {
     const party = { size: 4, level: 5 };
     const braces = [...JSON.stringify(ideas).matchAll(/\{([^{}":]+)\}/g)].map(([, word]) => word);
     expect(braces.length).toBeGreaterThan(20);
@@ -40,7 +41,17 @@ describe.each(PRESETS.map((preset) => [preset.id, preset] as const))('what a %s 
   });
 
   it('knows what every sort of creature would be doing', () => {
-    for (const { mind } of rules.monsters) expect(doing[mind].any.length, mind).toBeGreaterThanOrEqual(4);
+    for (const { mind } of dnd.monsters) expect(doing[mind].any.length, mind).toBeGreaterThanOrEqual(4);
+    expect([doing.anyone.any, doing.anyone.one, doing.anyone.several].map((each) => each!.length >= 3)).toEqual([true, true, true]);
+  });
+
+  it('says nothing that only D&D would, once another game’s words are in it', () => {
+    const rules = rulesFor('');
+    const party = { size: 4, level: 5 };
+    // Who the finds and people are is up to the game master, but a rule or a coin of D&D's would be out of place.
+    const words = ideas.map((each) => each.map(({ icon: _, ...said }) => said));
+    const all = JSON.stringify({ words, finds, valuables: valuables.map(([name]) => name), coins, doing }).replace(/\{([^{}":]+)\}/g, (_, word: string) => rules.word(word, 'deadly', party, mulberry32(1))!);
+    expect(all.match(/\bDC\b|\b\d*d\d+\b|\b(gp|sp|cp|XP|CR|AC|HP)\b|saving throw|\bsave\b|hit points|goblin|\borc\b|kobold|\belf|elven|dwar(f|ves)|beholder|D&D|challenge rating|cantrip|long rest|short rest/gi)).toBeNull();
   });
 
   it('has something of its own for some of its rooms', () => {

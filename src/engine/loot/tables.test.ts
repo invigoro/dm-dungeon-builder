@@ -1,15 +1,17 @@
 import { describe, expect, it } from 'vitest';
 import { mulberry32 } from '../../kit/rng';
 import { longest } from '../pins';
+import { MOST_LINES, weightOf } from '../stock/lists';
 import type { Money } from './money';
-import { canRoll, missingFrom, MOST_LINES, readLines, readTable, rollOn, weightOf, type LootTable } from './tables';
+import { BLANK_ROW, canRoll, missingFrom, readLines, readLoot, readTable, rollOn, type LootTable } from './tables';
 
 const MONEY: Money = { unit: 'gp', coins: { cp: 0.01, sp: 0.1, gp: 1, pp: 10 } };
 const table = (name: string, ...rows: readonly (readonly [weight: string, name: string, worth?: string])[]): LootTable => ({
   id: name.toLowerCase(),
   name,
   mixed: false,
-  rows: rows.map(([weight, name, worth = '']) => ({ weight, name, worth })),
+  places: [],
+  rows: rows.map(([weight, name, worth = '']) => ({ ...BLANK_ROW, weight, name, worth })),
 });
 /** What comes up over many rolls, and how often. */
 function rolls(from: LootTable, tables: readonly LootTable[] = [from], times = 2000) {
@@ -27,7 +29,7 @@ describe('a loot table', () => {
   });
 
   it('counts a weight that makes no sense as 1', () => {
-    expect(['', '2', '2.5', '3 ×', 'often', '-4'].map((weight) => weightOf({ weight, name: '', worth: '' }))).toEqual([1, 2, 2.5, 3, 1, 1]);
+    expect(['', '2', '2.5', '3 ×', 'often', '-4'].map((weight) => weightOf({ weight }))).toEqual([1, 2, 2.5, 3, 1, 1]);
   });
 
   it('rolls the dice in it, and calls money by itself coins', () => {
@@ -59,10 +61,18 @@ describe('a loot table', () => {
     expect(rollOn(table('Empty'), [], MONEY, mulberry32(1))).toEqual([]);
   });
 
+  it('says what there is to say about something, and leaves out what isn’t from here', () => {
+    const from: LootTable = { ...table('Finds'), rows: [{ ...BLANK_ROW, name: 'A bone flute', worth: '3 gp', note: 'p. 12', where: 'cave' }, { ...BLANK_ROW, name: 'A pressed flower', where: 'forest' }] };
+    expect(new Set(Array.from({ length: 50 }, (_, seed) => rollOn(from, [], MONEY, mulberry32(seed), ({ where }) => where === 'cave')[0].name))).toEqual(new Set(['A bone flute (p. 12)']));
+    expect(canRoll(from, ({ where }) => where === 'castle')).toBe(false);
+  });
+
   it('is read with care', () => {
-    const good = { id: 'gems', name: 'Gems', mixed: true, rows: [{ weight: '2', name: 'Ruby', worth: '50 gp' }] };
+    const good = { id: 'gems', name: 'Gems', mixed: true, places: ['cave'], rows: [{ weight: '2', name: 'Ruby', worth: '50 gp', where: 'forest', note: 'p. 3' }] };
     expect(readTable(good)).toEqual(good);
-    expect(readTable({ id: 'gems', rows: [null, 3, { name: 7, worth: 'x'.repeat(999) }], mixed: 'yes' })).toEqual({ id: 'gems', name: '', mixed: false, rows: [{ weight: '', name: '', worth: 'x'.repeat(longest('worth')) }] });
+    // One from before lines said where they were from.
+    expect(readTable({ id: 'gems', name: 'Gems', mixed: true, rows: [{ weight: '2', name: 'Ruby', worth: '50 gp' }] })).toEqual({ ...good, places: [], rows: [{ ...good.rows[0], where: '', note: '' }] });
+    expect(readTable({ id: 'gems', rows: [null, 3, { name: 7, worth: 'x'.repeat(999) }], mixed: 'yes' })).toEqual({ id: 'gems', name: '', mixed: false, places: [], rows: [{ ...BLANK_ROW, worth: 'x'.repeat(longest('worth')) }] });
     expect(readTable({ ...good, rows: Array.from({ length: 999 }, () => ({})) })!.rows).toHaveLength(MOST_LINES);
     for (const bad of [null, 'gems', {}, { id: '../x', rows: [] }, { id: 'gems', rows: {} }]) expect(readTable(bad)).toBeNull();
   });
@@ -90,4 +100,13 @@ describe('a list that’s pasted', () => {
     ]);
     expect(read('3 × A silver ring\n12 arrows\n2d4 [Gems]')).toEqual([['3', 'A silver ring', ''], ['', '12 arrows', ''], ['', '2d4 [Gems]', '']]);
   });
+});
+
+it('reads a spreadsheet by its headings, and anything else a line at a time', () => {
+  expect(readLoot('Item;Value (gp);Rarity;Terrain;Page\nRuby;1,200;;cave;p. 3\nWand;400;rare;;\nBread;;;;', MONEY)).toEqual([
+    { weight: '', name: 'Ruby', worth: '1,200 gp', where: 'cave', note: 'p. 3' },
+    { weight: '', name: 'Wand', worth: '400 gp, rare', where: '', note: '' },
+    { weight: '', name: 'Bread', worth: '', where: '', note: '' },
+  ]);
+  expect(readLoot('01-40 Ruby (50 gp)\n41-00 Bread', MONEY)).toEqual([{ ...BLANK_ROW, weight: '40', name: 'Ruby', worth: '50 gp' }, { ...BLANK_ROW, weight: '60', name: 'Bread' }]);
 });

@@ -4,6 +4,7 @@
  */
 import type { Band, Hardness, MagicItem, Mind, Monster, Party, Peril, Ruleset, Test } from '../engine/rules';
 import type { Money } from '../engine/loot/money';
+import { plural as pluralOf } from '../kit/plural';
 import { randomInt, type Random } from '../kit/rng';
 import { waysOf } from './ways';
 
@@ -109,24 +110,17 @@ export function word(word: string, peril: Peril, party: Party, random: Random): 
   return TESTS.has(word) ? `DC ${within(TRAPS[peril].dc)} ${word}` : null;
 }
 
-/** Words that don't just take an s. */
+/** Creatures with a plural of their own. The rest are as any English word is. */
 const PLURALS: readonly (readonly [RegExp, string])[] = [
   [/^animated armor$/, 'suits of animated armor'],
-  [/^(swarm|rug|animated rug|minotaur) of/, '$1s of'],
-  [/^sphinx of/, 'sphinxes of'],
-  [/(drow|deer|elk|folk|sahuagin|duergar|spawn|erinyes|triceratops|rex|infantry)$/, '$1'],
-  [/wolf$/, 'wolves'],
+  [/(drow|sahuagin|duergar|erinyes|triceratops|rex)$/, '$1'],
   [/djinni$/, 'djinn'],
   [/efreeti$/, 'efreet'],
   [/(succ|inc)ubus$/, '$1ubi'],
-  [/(fung|homuncul)us$/, '$1i'],
-  [/([^aeiou])y$/, '$1ies'],
-  [/(s|x|ch|sh)$/, '$1es'],
-  [/$/, 's'],
 ];
 export function plural(name: string): string {
-  const [ending, many] = PLURALS.find(([ending]) => ending.test(name))!;
-  return name.replace(ending, many);
+  const own = PLURALS.find(([ending]) => ending.test(name));
+  return own ? name.replace(...own) : pluralOf(name);
 }
 
 const plain = (name: string) => name.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/['‘’]/g, '’').replace(/\s+/g, ' ').trim().toLowerCase();
@@ -181,6 +175,7 @@ export const magicFrom = (rows: readonly (readonly [name: string, rarity: string
 export function edition(own: Pick<Ruleset, 'id' | 'source' | 'about' | 'bands' | 'monsters' | 'magic' | 'instead'>): Ruleset {
   return {
     ...own,
+    bare: false,
     monster: byName(own.monsters, ({ name, plural }) => [name, plural]),
     xp: xpOf,
     budget,
@@ -191,6 +186,7 @@ export function edition(own: Pick<Ruleset, 'id' | 'source' | 'about' | 'bands' |
     price,
     money: MONEY,
     purse,
+    says: { danger: { label: 'Challenge rating', placeholder: 'CR' }, noticed: 'Scratches across the floor, DC 13', disarmed: 'Wedge the slot, DC 12', dc: 'DC 12' },
     test,
     word,
   };

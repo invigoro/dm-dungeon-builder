@@ -3,7 +3,7 @@
  * trusted: a file can come from anywhere. Every field is checked, and a dungeon whose map doesn't
  * add up gives null, rather than one with something quietly missing.
  */
-import { EDGES, GROUNDS, isId, LARGEST, LONGEST, MOST_LEVELS, MOST_ROOMS, NONE, RULES, SMALLEST, SOLID, type Dungeon, type Level, type Room, type Rules } from './dungeon';
+import { EDGES, GROUNDS, isId, LARGEST, LONGEST, MOST_LEVELS, MOST_LISTS, MOST_ROOMS, NONE, RULES, SMALLEST, SOLID, type Dungeon, type Level, type Room } from './dungeon';
 import { readSettings } from './generate/settings';
 import { BLANK, HARDNESS, isWebLink, LINKS, longest, MOST_DOORS, MOST_PINS, MOST_ROWS, PIN_KINDS, ROWS, WAYS, type Pin, type PinKind } from './pins';
 import { FIRST_PARTY, HIGHEST_LEVEL, LARGEST_PARTY, type Party } from './rules';
@@ -52,6 +52,10 @@ export function writeDungeon(dungeon: Dungeon): unknown {
     title: dungeon.title,
     rules: dungeon.rules,
     party: dungeon.party,
+    money: dungeon.money,
+    own: dungeon.own,
+    lists: dungeon.lists,
+    was: dungeon.was,
     levels: dungeon.levels.map(({ id, name, kind, width, height, scale, ground, edges, roomAt, rooms, pins, locked, wayIn, recipe, stock }) => ({
       id,
       name,
@@ -217,8 +221,18 @@ export function readParty(data: unknown): Party {
   return { size: within(input?.size, LARGEST_PARTY, FIRST_PARTY.size), level: within(input?.level, HIGHEST_LEVEL, FIRST_PARTY.level) };
 }
 
-/** Which rules, from untrusted data: the first, if it's none that there are. */
-export const readRules = (data: unknown): Rules => RULES.find((rules) => rules === data) ?? RULES[0];
+/** Which rules, and what their money's called, from untrusted data: the first, if it's none that there are. */
+export function readGame(data: unknown): Pick<Dungeon, 'rules' | 'money'> {
+  const input = fieldsOf(data);
+  return { rules: RULES.find((rules) => rules === input?.rules) ?? RULES[0], money: text(input?.money, LONGEST.money) };
+}
+
+/** Which of the game master's lists a dungeon uses, and whether it uses nothing else. */
+function readUsing(input: Fields): Pick<Dungeon, 'own' | 'lists'> {
+  const own = fieldsOf(input.own) ?? {};
+  const lists = Object.entries(fieldsOf(input.lists) ?? {}).filter((each): each is [string, boolean] => isId(each[0]) && typeof each[1] === 'boolean');
+  return { own: { creatures: own.creatures === true, loot: own.loot === true }, lists: Object.fromEntries(lists.slice(0, MOST_LISTS)) };
+}
 
 /** A dungeon from untrusted data, or null if it doesn't hold a whole one. */
 export function readDungeon(data: unknown): Dungeon | null {
@@ -243,8 +257,10 @@ export function readDungeon(data: unknown): Dungeon | null {
   return {
     id: input.id,
     title: text(input.title, LONGEST.title),
-    rules: readRules(input.rules),
+    ...readGame(input),
     party: readParty(input.party),
+    ...readUsing(input),
+    was: RULES.find((rules) => rules === input.was && rules !== 'other' && rules !== input.rules) ?? null,
     levels: joined,
   };
 }

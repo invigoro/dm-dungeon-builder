@@ -68,8 +68,8 @@ describe('the library', () => {
 
 describe('files', () => {
   it('hold what was exported', () => {
-    expect(readExport(exportFile([mill(1), oldKeep(2)]))).toEqual({ dungeons: [mill(1), oldKeep(2)], tables: [] });
-    expect(readExport(exportFile([mill(1)], [oldKeep(2)]))).toEqual({ dungeons: [mill(1)], tables: [oldKeep(2)] });
+    expect(readExport(exportFile([mill(1), oldKeep(2)]))).toEqual({ dungeons: [mill(1), oldKeep(2)], tables: [], creatures: [] });
+    expect(readExport(exportFile([mill(1)], [oldKeep(2)]))).toEqual({ dungeons: [mill(1)], tables: [oldKeep(2)], creatures: [] });
     // Nothing's said about tables when there are none.
     expect(exportFile([mill(1)])).not.toContain('tables');
   });
@@ -77,6 +77,6 @@ describe('files', () => {
   it('are turned away when they aren’t this site’s, and lose anything that isn’t an entry', () => {
     for (const text of ['', '{', 'null', '[]', '{"dungeons":[]}', '{"format":"dungeons","v":2,"dungeons":[]}']) expect(readExport(text)).toBeNull();
     const mixed = JSON.stringify({ format: 'dungeons', v: 1, dungeons: [mill(1), null, { ...mill(1), id: '../x' }, { ...mill(1), saved: 'now' }, { id: 'a' }], tables: 'none' });
-    expect(readExport(mixed)).toEqual({ dungeons: [mill(1)], tables: [] });
+    expect(readExport(mixed)).toEqual({ dungeons: [mill(1)], tables: [], creatures: [] });
   });
 });

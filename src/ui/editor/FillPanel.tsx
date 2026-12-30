@@ -1,19 +1,27 @@
 import { useId, useMemo } from 'react';
-import type { Dungeon, Level } from '../../engine/dungeon';
+import type { Dungeon, Level, Rules } from '../../engine/dungeon';
 import { tallyOf, type Tally } from '../../engine/loot/loot';
 import { written } from '../../engine/loot/dice';
+import { priced } from '../../engine/loot/money';
+import { canRoll } from '../../engine/loot/tables';
 import { detailsOf, HARDNESS } from '../../engine/pins';
 import type { Party, Ruleset } from '../../engine/rules';
 import { measure, type Measure } from '../../engine/stock/encounters';
+import { asUsed } from '../../engine/stock/lists';
+import { canMeet } from '../../engine/stock/rosters';
 import { STOCK_KNOB_NAMES, STOCK_KNOBS, stockSettings, type StockSettings } from '../../engine/stock/settings';
 import { isLoose } from '../../engine/stock/stock';
 import { listed } from '../../kit/icons';
 import { PRESETS } from '../../presets';
 import type { Supplies } from '../../rules';
+import { CreatureLists } from '../CreatureLists';
 import { LootTables } from '../LootTables';
 import { PartyFields } from '../PartyFields';
+import { rosters as rosterStore } from '../rosters';
+import { RulesFields } from '../RulesFields';
 import { Credits } from '../Site';
 import { Slider } from '../Slider';
+import { tables as tableStore } from '../tables';
 
 /** What the next filling's to be: a preset's contents, by its id, and whatever's been changed about how much of each there is. */
 export interface Stock {
@@ -32,15 +40,27 @@ interface FillPanelProps {
   stock: Stock;
   onChange(change: Partial<Stock>): void;
   onParty(party: Party): void;
+  onRules(rules: Rules): void;
+  /** Changes what another game's money is called, or where creatures and loot come from. */
+  onUsing(change: Partial<Pick<Dungeon, 'money' | 'own' | 'lists'>>, field: string): void;
   onFill(): void;
   /** Lets go of everything that was made up and has been locked. */
   onUnlock(): void;
 }
 
 /** Filling the level with encounters, traps, loot and the rest, and what it comes to. */
-export function FillPanel({ dungeon, level, ready, failed, onRetry, stock, onChange, onParty, onFill, onUnlock }: FillPanelProps) {
+export function FillPanel({ dungeon, level, ready, failed, onRetry, stock, onChange, onParty, onRules, onUsing, onFill, onUnlock }: FillPanelProps) {
   const id = useId();
   const { party } = dungeon;
+  const isOther = dungeon.rules === 'other';
+  const [loot, creatures] = [tableStore.use(), rosterStore.use()];
+  const [tables, rosters] = [asUsed(loot.lists, dungeon.lists), asUsed(creatures.lists, dungeon.lists)];
+  /** What's to come only from the game master's lists, when there's nothing in them to use. */
+  const missing = [
+    (isOther || dungeon.own.creatures) && creatures.keeping !== 'finding' && !rosters.some((roster) => roster.mixed && canMeet(roster)) && 'creatures',
+    (isOther || dungeon.own.loot) && loot.keeping !== 'finding' && !tables.some((table) => table.mixed && canRoll(table)) && 'loot',
+  ].filter((each) => each !== false);
+  const using = { lists: dungeon.lists, onUse: (list: string, used: boolean) => onUsing({ lists: { ...dungeon.lists, [list]: used } }, `lists ${list}`) };
   const now = stockSettings(ready?.contents[stock.preset]?.settings ?? {}, stock.settings);
   const locked = level.pins.filter((pin) => pin.made && pin.locked).length;
   const own = level.pins.filter((pin) => !pin.made && pin.kind !== 'way' && pin.kind !== 'note').length;
@@ -48,10 +68,13 @@ export function FillPanel({ dungeon, level, ready, failed, onRetry, stock, onCha
   return (
     <section className="side-panel" aria-label="Fill">
       <h2>Fill</h2>
-      <div className="row party">
-        <span>For</span>
-        <PartyFields party={party} onChange={onParty} />
-      </div>
+      <RulesFields game={dungeon} onRules={onRules} onMoney={(money) => onUsing({ money }, 'money')} />
+      {!isOther && (
+        <div className="row party">
+          <span>For</span>
+          <PartyFields party={party} onChange={onParty} />
+        </div>
+      )}
       {failed ? (
         <p className="warning">
           The creatures and treasure couldn’t be fetched.{' '}
@@ -66,6 +89,7 @@ export function FillPanel({ dungeon, level, ready, failed, onRetry, stock, onCha
           </button>
         </div>
       )}
+      {missing.length > 0 && <p className="hint">None of your lists of {missing.join(' or of ')} is in use here, so where there’d be some is left for you to fill in.</p>}
       {(own > 0 || locked > 0) && (
         <p className="hint">
           Keeps {listed([own > 0 && `${own} ${own === 1 ? 'pin' : 'pins'} of your own`, locked > 0 && `${locked} that you’ve locked`].filter((each) => each !== false))}
@@ -103,19 +127,40 @@ export function FillPanel({ dungeon, level, ready, failed, onRetry, stock, onCha
         </div>
       </details>
       <details>
+        <summary>Your creatures</summary>
+        <div className="side-panel">
+          {!isOther && <OnlyOwn what="creatures" dungeon={dungeon} onUsing={onUsing} />}
+          <CreatureLists rules={ready?.rules ?? null} party={party} using={using} />
+        </div>
+      </details>
+      <details>
         <summary>Your loot tables</summary>
-        <LootTables rules={ready?.rules ?? null} />
+        <div className="side-panel">
+          {!isOther && <OnlyOwn what="loot" dungeon={dungeon} onUsing={onUsing} />}
+          <LootTables rules={ready?.rules ?? null} using={using} />
+        </div>
       </details>
       <details>
         <summary>Where it’s from</summary>
         <div className="side-panel hint">
           <p>
-            {ready?.rules.about} That adds up experience and no more, so a big group of weak creatures may be harder than it says. The rest was written for this site.
+            {ready?.rules.about}
+            {!isOther && ' That adds up experience and no more, so a big group of weak creatures may be harder than it says.'} The rest was written for this site.
           </p>
-          <Credits />
+          {!isOther && <Credits />}
         </div>
       </details>
     </section>
+  );
+}
+
+/** Whether something's made up only from the game master's own lists. */
+function OnlyOwn({ what, dungeon: { own }, onUsing }: { what: keyof Dungeon['own'] } & Pick<FillPanelProps, 'dungeon' | 'onUsing'>) {
+  return (
+    <label className="check">
+      <input type="checkbox" checked={own[what]} onChange={(event) => onUsing({ own: { ...own, [what]: event.target.checked } }, `own ${what}`)} />
+      <span>Only from these, with {what === 'creatures' ? 'none' : 'nothing'} of D&D’s</span>
+    </label>
   );
 }
 
@@ -123,7 +168,7 @@ export function FillPanel({ dungeon, level, ready, failed, onRetry, stock, onCha
 function sayTally({ worth, magic }: Tally, { rarities, money }: Ruleset): string | null {
   const count = Object.values(magic).reduce((sum, each) => sum + each, 0);
   const each = rarities.flatMap((rarity) => (magic[rarity] ? [`${magic[rarity]} ${rarity}`] : []));
-  const parts = [worth > 0 && `${written(Math.round(worth))} ${money.unit}`, count > 0 && `${count} magic ${count === 1 ? 'item' : 'items'} (${count === 1 ? each[0].slice(2) : each.join(', ')})`].filter((part) => part !== false);
+  const parts = [worth > 0 && priced(written(Math.round(worth)), money), count > 0 && `${count} magic ${count === 1 ? 'item' : 'items'} (${count === 1 ? each[0].slice(2) : each.join(', ')})`].filter((part) => part !== false);
   return parts.length > 0 ? listed(parts) : null;
 }
 

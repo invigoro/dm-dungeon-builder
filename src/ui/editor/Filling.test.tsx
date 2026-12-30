@@ -4,7 +4,7 @@ import { IDBFactory } from 'fake-indexeddb';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as supplying from '../../rules';
 import { click, kinds, made, openFilled, pinNames, rooms, write } from '../../test/filling';
-import { forgetTables } from '../tables';
+import { tables } from '../tables';
 import { Editor } from './Editor';
 
 beforeEach(() => {
@@ -14,7 +14,7 @@ afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
-  forgetTables();
+  tables.forget();
 });
 
 describe('filling a level', () => {
