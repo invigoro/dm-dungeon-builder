@@ -100,9 +100,11 @@ describe.each(GRID_KINDS)('a %s grid', (kind) => {
     for (const side of sides) {
       const [from, to] = grid.side(cell, side);
       const half = { x: (from.x + to.x) / 2, y: (from.y + to.y) / 2 };
-      expect(grid.nearestSide(cell, half)).toEqual({ side, distance: expect.closeTo(0) });
+      expect(grid.nearestSide(cell, half)).toMatchObject({ side, distance: expect.closeTo(0) });
       const near = { x: half.x + (middle.x - half.x) * 0.2, y: half.y + (middle.y - half.y) * 0.2 };
-      expect(grid.nearestSide(cell, near)).toEqual({ side, distance: expect.closeTo(CELL * 0.1) });
+      const found = grid.nearestSide(cell, near);
+      expect(found).toMatchObject({ side, distance: expect.closeTo(CELL * 0.1) });
+      expect(found.next).toBeGreaterThan(found.distance);
     }
   });
 

@@ -1,11 +1,25 @@
 # Dungeon Builder
 
-Dungeons for tabletop games. A game master generates a dungeon or draws one, then fills its rooms
-with encounters, traps, puzzles and loot. It's for the game master's eyes only: the players never
-need to see it.
+Dungeons for tabletop games. A game master draws a dungeon's map, in squares or hexes, and writes
+what's in each room. It's for the game master's eyes only: the players never need to see it.
 
-**It's just getting started.** The site is set up, but there's nothing to build with yet.
-[docs/PLAN.md](docs/PLAN.md) says what's coming, and in what order.
+**It's early days.** Dungeons can be drawn and kept, but not yet generated or filled with encounters
+and loot. [docs/PLAN.md](docs/PLAN.md) says what's coming, and in what order.
+
+## Using it
+
+- **Start a dungeon** from the home page, with squares or hexes, up to 100 by 100.
+- **Draw it:** Block digs out a room in one drag. Paint and Erase work cell by cell, with water, lava,
+  rubble and other ground. Doors puts doors, walls, windows and the like between open cells. Rooms
+  makes an area you've painted a room.
+- **Write it up:** each room has a number, a name, text to read aloud, and notes.
+- **Move around:** drag with Select, or hold Space with any tool. Scroll or pinch to zoom, and Fit
+  shows the whole level. Every tool shows its key when you point at it.
+- **Undo** takes back anything, with Ctrl+Z.
+
+Dungeons are saved as they're drawn, in the browser they were made in, and nothing is sent anywhere.
+Browsers can clear what sites keep, so export them to a file now and then. The file also moves them to
+another browser.
 
 It pairs with [Daedalus](https://daedalus.invigoro.me/), which makes puzzles to send to players,
 [Stele](https://stele.invigoro.me/), which carves or inks text onto a weathered object,

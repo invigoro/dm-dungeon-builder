@@ -218,3 +218,548 @@ h2 {
 .about p {
   margin: 0 0 0.5rem;
 }
+
+/* Controls that aren’t only buttons and boxes */
+
+button.primary {
+  color: var(--accent-ink);
+  background: var(--accent);
+  border-color: var(--accent);
+}
+
+button.primary:hover:not(:disabled) {
+  filter: brightness(1.1);
+}
+
+.link-button {
+  padding: 0.2rem 0.3rem;
+  color: var(--accent);
+  background: none;
+  border-color: transparent;
+  text-decoration: underline;
+}
+
+/* A label that opens a file, dressed as a button. */
+label.button {
+  position: relative;
+  padding: 0.45rem 0.95rem;
+  background: var(--page);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+label.button:hover {
+  background: var(--hover);
+}
+
+label.button:focus-within {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.hidden-file {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.check {
+  display: flex;
+  align-items: baseline;
+  gap: 0.45rem;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+}
+
+.field textarea {
+  resize: vertical;
+}
+
+input[type='number'] {
+  width: 4.75rem;
+}
+
+/* The home page */
+
+.panel {
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+  padding: 1.1rem;
+  background: var(--page);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+
+.panel h2,
+.panel p {
+  margin: 0;
+}
+
+.saved {
+  margin: 0 0 1rem;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--line);
+}
+
+.saved li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.2rem 0.75rem;
+  padding: 0.5rem 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.saved-title {
+  flex: 1;
+  min-width: 10rem;
+  font-family: var(--serif);
+  font-size: 1.1rem;
+  overflow-wrap: anywhere;
+}
+
+.said {
+  min-height: 1.5rem;
+  margin: 0;
+}
+
+.opening {
+  padding: 2rem;
+  text-align: center;
+  color: var(--muted);
+}
+
+/* Building a dungeon: the map takes whatever the bars and the rooms leave. */
+
+.editor {
+  --rock: #aca18c;
+  --floor: #fffdf8;
+  --water: #b5dbe6;
+  --deep-water: #6da9c4;
+  --lava: #f0a35e;
+  --chasm: #59544c;
+  --rubble: #ded5c3;
+  --undergrowth: #cddcae;
+  --planks: #dcbd8f;
+  --wall: #1f2a30;
+  --grid: rgb(31 42 48 / 0.28);
+  --texture: rgb(31 42 48 / 0.4);
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  height: 100dvh;
+  overflow: hidden;
+}
+
+@media (prefers-color-scheme: dark) {
+  .editor {
+    --rock: #0d1214;
+    --floor: #3b474d;
+    --water: #2b5f74;
+    --deep-water: #1b3f57;
+    --lava: #a8481d;
+    --chasm: #060809;
+    --rubble: #544f47;
+    --undergrowth: #3f5a37;
+    --planks: #6b5235;
+    --wall: #e8e2d6;
+    --grid: rgb(232 226 214 / 0.2);
+    --texture: rgb(232 226 214 / 0.35);
+  }
+}
+
+.editor-bar,
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem 0.6rem;
+  padding: 0.5rem 0.75rem;
+  background: var(--page);
+  border-bottom: 1px solid var(--line);
+}
+
+.home {
+  font-family: var(--serif);
+  text-decoration: none;
+}
+
+.dungeon-title {
+  flex: 1;
+  min-width: 9rem;
+  font-family: var(--serif);
+  font-size: 1.1rem;
+}
+
+.saving {
+  min-width: 9.5rem;
+}
+
+.notice {
+  margin: 0;
+  padding: 0.6rem 0.75rem;
+  background: var(--page);
+  border-bottom: 1px solid var(--line);
+  border-left: 4px solid var(--danger);
+}
+
+.tools {
+  display: flex;
+  gap: 0.25rem;
+}
+
+.tool {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.35rem 0.6rem;
+}
+
+.tool svg {
+  width: 1.2rem;
+  height: 1.2rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.tool[aria-pressed='true'] {
+  color: var(--accent-ink);
+  background: var(--accent);
+  border-color: var(--accent);
+}
+
+/* Always one line of its own, so that the map stays put when the tool changes. */
+.tool-options {
+  display: flex;
+  align-items: center;
+  gap: 0.9rem;
+  width: 100%;
+  height: 2.5rem;
+  overflow-x: auto;
+  scrollbar-width: none;
+  white-space: nowrap;
+}
+
+.workspace {
+  position: relative;
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+
+.map-window {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+}
+
+.side {
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+  width: 21rem;
+  padding: 0.9rem;
+  overflow-y: auto;
+  background: var(--page);
+  border-left: 1px solid var(--line);
+}
+
+.side-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.side-panel h2,
+.side-panel p {
+  margin: 0;
+}
+
+.side-panel .close {
+  margin-left: auto;
+}
+
+.unit {
+  width: 4rem;
+}
+
+.room-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.room-list button {
+  width: 100%;
+  padding: 0.35rem 0.5rem;
+  text-align: left;
+  overflow-wrap: anywhere;
+  background: none;
+  border-color: transparent;
+}
+
+.room-list button:hover {
+  background: var(--hover);
+}
+
+.sheet-button {
+  display: none;
+}
+
+/* The map */
+
+.map {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  cursor: crosshair;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.map.panning {
+  cursor: grab;
+}
+
+.map.panning:active {
+  cursor: grabbing;
+}
+
+.map path {
+  fill: none;
+  fill-rule: evenodd;
+}
+
+.map .rock {
+  fill: var(--rock);
+}
+
+.map .floor {
+  fill: var(--floor);
+}
+
+.map .water {
+  fill: var(--water);
+}
+
+.map .deep-water {
+  fill: var(--deep-water);
+}
+
+.map .lava {
+  fill: var(--lava);
+}
+
+.map .chasm {
+  fill: var(--chasm);
+}
+
+.map .rubble {
+  fill: var(--rubble);
+}
+
+.map .undergrowth {
+  fill: var(--undergrowth);
+}
+
+.map .planks {
+  fill: var(--planks);
+}
+
+.map .texture {
+  fill: none;
+  stroke: var(--texture);
+  stroke-width: 1.2;
+}
+
+.map .grid-lines {
+  stroke: var(--grid);
+  stroke-width: 1;
+}
+
+.map .walls {
+  stroke: var(--wall);
+  stroke-width: 4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.map .leaves {
+  fill: var(--floor);
+  stroke: var(--wall);
+  stroke-width: 2;
+}
+
+.map .marks {
+  stroke: var(--wall);
+  stroke-width: 1.8;
+  stroke-linecap: round;
+}
+
+.map .dots {
+  fill: var(--wall);
+}
+
+.map .picked {
+  fill: var(--accent);
+  fill-opacity: 0.18;
+}
+
+.map .preview {
+  stroke: var(--accent);
+  stroke-width: 3px;
+  stroke-linecap: round;
+  vector-effect: non-scaling-stroke;
+}
+
+.room-numbers {
+  pointer-events: none;
+}
+
+.room-numbers circle {
+  fill: var(--page);
+  stroke: var(--wall);
+  stroke-width: 1px;
+  vector-effect: non-scaling-stroke;
+}
+
+.room-numbers text {
+  fill: var(--ink);
+  font-family: var(--serif);
+  font-weight: 700;
+  font-variant-numeric: lining-nums;
+  text-anchor: middle;
+}
+
+.room-numbers .chosen circle {
+  fill: var(--accent);
+  stroke: var(--accent);
+}
+
+.room-numbers .chosen text {
+  fill: var(--accent-ink);
+}
+
+.map-hint {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  margin: 0;
+  padding: 1rem;
+  font-family: var(--serif);
+  font-size: 1.2rem;
+  text-align: center;
+  color: var(--ink);
+  pointer-events: none;
+}
+
+.map-buttons {
+  position: absolute;
+  top: 0.6rem;
+  right: 0.6rem;
+  display: flex;
+  gap: 0.25rem;
+}
+
+.map-buttons button {
+  min-width: 2.4rem;
+  padding: 0.3rem 0.6rem;
+}
+
+.map-status {
+  position: absolute;
+  left: 0.6rem;
+  bottom: 0.6rem;
+  margin: 0;
+  padding: 0.15rem 0.55rem;
+  font-size: 0.85rem;
+  background: var(--page);
+  border-radius: 6px;
+  pointer-events: none;
+}
+
+.map-status:empty {
+  display: none;
+}
+
+/* On a phone, the rooms and the level slide over the map, and the tools are only their pictures. */
+
+@media (max-width: 48rem) {
+  .editor-bar button,
+  .tool {
+    padding: 0.35rem 0.55rem;
+  }
+
+  .dungeon-title {
+    order: 1;
+    flex-basis: 50%;
+  }
+
+  .home {
+    flex: 1;
+  }
+
+  .saving {
+    order: 2;
+    min-width: 0;
+  }
+
+  .tools {
+    width: 100%;
+  }
+
+  .tool-options {
+    gap: 0.6rem;
+    font-size: 0.9rem;
+  }
+
+  .tool {
+    flex: 1;
+    flex-direction: column;
+    gap: 0;
+    padding: 0.3rem 0;
+    font-size: 0.75rem;
+  }
+
+  .workspace {
+    flex-direction: column;
+  }
+
+  .sheet-button {
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    border-width: 1px 0 0;
+    border-radius: 0;
+  }
+
+  .side {
+    position: absolute;
+    inset: 15% 0 2.5rem;
+    display: none;
+    width: auto;
+    border-top: 1px solid var(--line);
+    border-left: 0;
+    border-radius: 12px 12px 0 0;
+  }
+
+  .side.open {
+    display: flex;
+  }
+}

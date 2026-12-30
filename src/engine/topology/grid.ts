@@ -39,8 +39,8 @@ export interface Grid {
   side(cell: number, side: number): readonly [Point, Point];
   /** The cell under a point, or -1 off the map. */
   at(point: Point): number;
-  /** The side of a cell nearest a point, and how far it is. */
-  nearestSide(cell: number, point: Point): { side: number; distance: number };
+  /** The side of a cell nearest a point, how far it is, and how far the next nearest is. */
+  nearestSide(cell: number, point: Point): { side: number; distance: number; next: number };
   /** The cells in a block dragged from one cell to another. */
   block(from: number, to: number): number[];
 }
@@ -104,10 +104,11 @@ export function createGrid(kind: GridKind, width: number, height: number): Grid 
     side,
     at: (point) => cell(...topology.at(point)),
     nearestSide: (at, point) => {
-      let nearest = { side: 0, distance: Infinity };
+      let nearest = { side: 0, distance: Infinity, next: Infinity };
       for (let each = 0; each < sides; each++) {
         const distance = distanceTo(point, ...side(at, each));
-        if (distance < nearest.distance) nearest = { side: each, distance };
+        if (distance < nearest.distance) nearest = { side: each, distance, next: nearest.distance };
+        else if (distance < nearest.next) nearest.next = distance;
       }
       return nearest;
     },

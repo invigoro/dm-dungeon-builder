@@ -1,0 +1,142 @@
+import { EDGES, GROUNDS, type Edge, type Ground } from '../../engine/dungeon';
+import type { Action } from '../../engine/stroke';
+import type { GridKind } from '../../engine/topology/topology';
+import { EDGE_NAMES, GROUND_NAMES } from './drawing';
+
+/** The tools, each with its key. */
+export const TOOLS = [
+  { id: 'select', name: 'Select', key: 'v', icon: 'M6 3l12 10h-7l-4 6z' },
+  { id: 'block', name: 'Block', key: 'b', icon: 'M4 6h16v12h-16z' },
+  { id: 'paint', name: 'Paint', key: 'p', icon: 'M20 4l-9 9M11 13c-3 -1 -5 1 -5 4c0 1 -1 2 -2 2c5 2 9 0 9 -4z' },
+  { id: 'erase', name: 'Erase', key: 'e', icon: 'M9 19l-5 -5l9 -9l7 7l-7 7zM8 10l7 7M9 19h11' },
+  { id: 'edge', name: 'Doors', key: 'd', icon: 'M6 20v-16h12v16M3 20h18M14.5 12v1' },
+  { id: 'room', name: 'Rooms', key: 'r', icon: 'M4 5h16v14h-16zM11 10l2 -1.5v7' },
+] as const;
+export type Tool = (typeof TOOLS)[number]['id'];
+
+/** What the tools are set to, kept as the game master goes from one to another. */
+export interface Settings {
+  tool: Tool;
+  ground: Ground;
+  blockGround: Ground;
+  walls: boolean;
+  asRoom: boolean;
+  edge: Edge;
+  /** What the room tool does: makes an area a room, or puts cells in the selected room or takes them out of any. */
+  rooms: 'area' | 'add' | 'take';
+}
+
+export const FIRST_SETTINGS: Settings = { tool: 'block', ground: 'floor', blockGround: 'floor', walls: true, asRoom: true, edge: 'door', rooms: 'area' };
+
+/** What a stroke would do now, or null when dragging moves the map instead, or there's no room to add to. */
+export function actionOf(settings: Settings, selected: number): Action | null {
+  switch (settings.tool) {
+    case 'select':
+      return null;
+    case 'paint':
+      return { tool: 'paint', ground: settings.ground };
+    case 'erase':
+      return { tool: 'paint', ground: 'solid' };
+    case 'block':
+      return { tool: 'block', ground: settings.blockGround, walls: settings.walls, room: settings.asRoom };
+    case 'edge':
+      return { tool: 'edge', edge: settings.edge };
+    case 'room':
+      if (settings.rooms === 'area') return { tool: 'area' };
+      if (settings.rooms === 'take') return { tool: 'assign', room: 0 };
+      return selected === 0 ? null : { tool: 'assign', room: selected };
+  }
+}
+
+interface ToolbarProps {
+  settings: Settings;
+  onChange(settings: Settings): void;
+  kind: GridKind;
+  /** The selected room's number and name, if there is one. */
+  room: string | null;
+}
+
+/** The tools, and what the one in hand is set to. */
+export function Toolbar({ settings, onChange, kind, room }: ToolbarProps) {
+  const set = (change: Partial<Settings>) => onChange({ ...settings, ...change });
+  return (
+    <div className="toolbar">
+      <div className="tools" role="group" aria-label="Tools">
+        {TOOLS.map(({ id, name, key, icon }) => (
+          <button key={id} type="button" className="tool" aria-pressed={settings.tool === id} title={`${name} (${key.toUpperCase()})`} onClick={() => set({ tool: id })}>
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d={icon} />
+            </svg>
+            {name}
+          </button>
+        ))}
+      </div>
+      <div className="tool-options">
+        {settings.tool === 'select' && <span className="hint">Drag to move the map. Click a room to open it.</span>}
+        {settings.tool === 'block' && (
+          <>
+            <GroundChoice label="Ground" value={settings.blockGround} onPick={(blockGround) => set({ blockGround })} />
+            <label className="check">
+              <input type="checkbox" checked={settings.walls} onChange={(event) => set({ walls: event.target.checked })} />
+              <span>Walls</span>
+            </label>
+            <label className="check">
+              <input type="checkbox" checked={settings.asRoom} onChange={(event) => set({ asRoom: event.target.checked })} />
+              <span>Make a room</span>
+            </label>
+            <span className="hint">{kind === 'hex' ? 'Drag from the middle outwards.' : 'Drag from corner to corner.'}</span>
+          </>
+        )}
+        {settings.tool === 'paint' && <GroundChoice label="Ground" value={settings.ground} onPick={(ground) => set({ ground })} />}
+        {settings.tool === 'erase' && <span className="hint">Fills cells back in, and clears any doors round them.</span>}
+        {settings.tool === 'edge' && (
+          <>
+            <label>
+              Put up{' '}
+              <select value={settings.edge} onChange={(event) => set({ edge: event.target.value as Edge })}>
+                {EDGES.map((edge) => (
+                  <option key={edge} value={edge}>
+                    {EDGE_NAMES[edge]}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <span className="hint">Click between two open cells, or drag along. Click again to take it down.</span>
+          </>
+        )}
+        {settings.tool === 'room' && (
+          <>
+            <label>
+              Clicking{' '}
+              <select value={settings.rooms} onChange={(event) => set({ rooms: event.target.value as Settings['rooms'] })}>
+                <option value="area">makes an area a room</option>
+                <option value="add">adds cells to a room</option>
+                <option value="take">takes cells out of rooms</option>
+              </select>
+            </label>
+            <span className="hint">
+              {settings.rooms === 'area' && 'It fills out to the walls and doors.'}
+              {settings.rooms === 'add' && (room ? `Adding to ${room}.` : 'Click a room first, to choose it.')}
+              {settings.rooms === 'take' && 'The cells stay open.'}
+            </span>
+          </>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function GroundChoice({ label, value, onPick }: { label: string; value: Ground; onPick(ground: Ground): void }) {
+  return (
+    <label>
+      {label}{' '}
+      <select value={value} onChange={(event) => onPick(event.target.value as Ground)}>
+        {GROUNDS.map((ground) => (
+          <option key={ground} value={ground}>
+            {GROUND_NAMES[ground]}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+}

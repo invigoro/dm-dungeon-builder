@@ -61,7 +61,10 @@ docs/PLAN.md has the full layout, and marks what exists. The rules behind it:
 - **Rules are data too.** The engine never assumes D&D: creatures, items, difficulty and the words
   for them come from the dungeon's rules (2014, 2024 or another game). A pin keeps its own copy of
   what's put in it, so changing the rules never changes what's already placed.
-- **Every change to a dungeon** goes through the engine's edits, so that undo covers it.
+- **Every change to a dungeon** goes through the engine's edits, so that undo covers it. What a tool
+  does as it's dragged is a stroke (`engine/stroke.ts`), and a whole stroke is one step to undo.
+- **The map is a handful of SVG paths,** made again only when what they show changes. Never draw a cell
+  at a time in React. After changing how it's drawn, time a full 100 by 100 level again.
 - **A dungeon stores its cells,** not a seed and changes. Improving a generator must never alter a
   dungeon that's already made.
 
@@ -155,9 +158,9 @@ open.
   - Start Vite as `node node_modules/vite/bin/vite.js …` rather than through `npx`.
   - Afterwards, check the port with `Get-NetTCPConnection -LocalPort <port>`.
   - Only kill a process whose command line is this repo's Vite server.
-- **Vitest can fail every file beside a running dev server** with "Cannot read properties of
-  undefined (reading 'config')", and sometimes in the first run just after stopping one. Rerun
-  before trusting a red run.
+- **Vitest fails every file when it's started from `x:\` rather than `X:\`**, with "Cannot read
+  properties of undefined (reading 'config')", because it loads itself twice. `scripts/test.ts` puts
+  the drive letter right first, so run `npm test -- <filter>`, never `npx vitest`.
 - **Backslashes can get mangled in heredocs**, even quoted ones (`\n` became a real newline inside a
   TS string). For any text with a backslash, use the Write or Edit tools, or write a script file
   with Write and run that.

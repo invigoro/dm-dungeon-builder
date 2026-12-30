@@ -14,8 +14,9 @@ changes two things:
 
 The site must be static, hosted on GitHub Pages, and everything runs in the browser.
 
-**Current phase:** Phase 0 (setup) is done. Phase 1 is next, when Tim says to start it. The
-repository stays private until the site is mostly ready to publish.
+**Current phase:** Phases 0 and 1 are done: a dungeon can be drawn by hand and kept. Phase 2 is next,
+when Tim says to start it, or Phase 3 if pins matter sooner. The repository stays private until the
+site is mostly ready to publish.
 
 ## What was asked for, and where it is
 
@@ -117,11 +118,13 @@ layout's own numbers behind **More settings**.
 
 ## The editor
 
-- **The map** fills the page. Drag to pan (or hold Space), wheel or pinch to zoom, and **Fit** shows
-  the whole level.
-- **Tools:** select, paint ground, erase, rectangle, room, edge (walls and doors), pin, and stairs.
-  Each has a key.
-- **A side panel** shows whatever is selected: a cell, a room, a pin or the level. On a phone it's a
+- **The map** fills the page. Drag with the select tool to pan, or hold Space or the middle button
+  with any tool. Wheel or pinch to zoom, and **Fit** shows the whole level.
+- **Tools:** select, block, paint, erase, doors (and walls) and rooms, then pins and stairs in their
+  phases. Each has a key.
+- **A block** is a rectangle from corner to corner in squares, and a hexagon grown from its middle in
+  hexes. It can have walls round it and become a room, both at once.
+- **A side panel** shows whatever is selected: a room, a pin, or the level when nothing is. On a phone it's a
   sheet at the bottom.
 - **The room list** is the dungeon as a published adventure keys it: 1. Guardroom, 2. Collapsed
   shrine. Choosing one goes there.
@@ -129,8 +132,8 @@ layout's own numbers behind **More settings**.
 
 The map is SVG, as Daedalus's boards are, so icons stay sharp and pins are real buttons. A level of
 100 by 100 is 10,000 cells, too many to draw one by one, so each ground is one path, all the walls
-are one path, and clicks are worked out from the pointer's place. If that's still slow, only the
-ground moves to a canvas.
+are one path, and clicks are worked out from the pointer's place. Phase 1 measured this, and it's
+fast enough that the ground needn't move to a canvas.
 
 ## Pins
 
@@ -289,7 +292,7 @@ edition" or "5E compatible".
 - **To a file:** one dungeon or all of them, exported and imported. This is the real backup, as
   browsers can clear what sites store.
 - **The address** holds only the dungeon's id (`#d=…`), not the dungeon, which would be too long.
-- **Share a link** packs a small dungeon into a link, for another game master. It says when one is
+- **Share a link** (Phase 8) packs a small dungeon into a link, for another game master. It says when one is
   too long, and offers the file instead.
 - Anything read from a link or a file is untrusted: every field is checked, and lengths are capped.
 
@@ -330,7 +333,7 @@ the work. The rest wait in the backlog for Tim to choose.
 
 - **Vite + React + TypeScript**, set up as Daedalus is, with **Vitest** and **Testing Library**.
 - **Node 24**, pinned in `.nvmrc`. Anything from 22.12 up works.
-- **No other libraries** in the site itself. `fake-indexeddb` joins the tests in Phase 1.
+- **No other libraries** in the site itself. The tests use `fake-indexeddb` too.
 - [`deploy.yml`](../.github/workflows/deploy.yml) tests and builds every push to `main`, and
   deploys it if the repository is public. [`test.yml`](../.github/workflows/test.yml) runs the same
   checks on other branches.
@@ -358,22 +361,27 @@ src/
   kit/                        shared, with nothing about dungeons in it
     packing.ts · rng.ts       • links packed and unpacked; seeded random numbers
     icons.ts · storage.ts     • pictures; small things kept in the browser
-    site.ts                   • the site's name
-    library.ts                saved dungeons, in IndexedDB
+    site.ts · route.ts        • the site's name; what an address opens
+    library.ts · files.ts     • saved dungeons, in IndexedDB; files to download
   engine/                     plain TypeScript: no React, no DOM
-    topology/                 square and hex
-    dungeon.ts · read.ts      the dungeon, and reading one from untrusted data
-    edit.ts · history.ts      every change to a dungeon; undo and redo
-    paths.ts · check.ts       what can be reached; the dungeon check
+    topology/                 • square and hex
+    dungeon.ts · read.ts      • the dungeon, and reading one from untrusted data
+    edit.ts · history.ts      • every change to a dungeon; undo and redo
+    stroke.ts                 • what each tool does as it's dragged
+    rooms.ts · outline.ts     • where each room is; the line round some cells
+    paths.ts                  • what can be reached
+    check.ts                  the dungeon check
     generate/                 a file for each step, and each layout
     stock/ · loot/            filling rooms; loot tables and dice
   presets/                    a file for each preset, and the list of them
   rules/                      a folder for each set of rules, loaded only when needed; your own lists
   sisters/                    links to Daedalus and Stele
   ui/
+    App.tsx                   • the page the address holds
     Home.tsx · Site.tsx       • the home page and its frame
+    NewDungeon.tsx · YourDungeons.tsx · OpenDungeon.tsx   • starting, listing and opening dungeons
     IconPicker.tsx · IconCredit.tsx   • choosing a picture; naming its maker
-    map/ · panels/            the map and its tools; the side panel
+    editor/                   • the map, its tools, the side panel, and saving as it's built
 ```
 
 ## Milestones
@@ -384,12 +392,18 @@ Each phase ends with something usable, and is tested on a phone's width as well 
 Daedalus's, with their tests. The site has a placeholder home page. It isn't live, by choice: see
 [Stack and hosting](#stack-and-hosting).)*
 
-**Phase 1: Draw a dungeon.**
+**Phase 1: Draw a dungeon.** *(done; see below for what changed)*
 - Both topologies, the dungeon's data (its rules named in it), and every edit with undo and redo.
 - The map: pan, zoom, paint, walls, doors, and rooms with names and notes.
 - Saving, the list of dungeons on the home page, and files.
 - *Done when* a level with ten rooms can be drawn by hand, in squares and in hexes, closed, and
   found again the next day; and a 100 by 100 level pans smoothly.
+- *Checked in Chrome:* ten rooms drawn in each grid were still there after the browser was closed and
+  opened again. A 100 by 100 level with 100 rooms and every ground panned, zoomed and painted at 60
+  frames a second on Tim's computer. A phone's width and touch were tested by emulation, not on a real
+  phone.
+- *Changed from the plan:* a level is resized from its right and bottom edges only, and a dungeon open
+  in two tabs stops saving in the one that's behind, which can keep its own as a copy.
 
 **Phase 2: Generate one.**
 - The five layouts, joining, doors and ground, and numbered rooms.
@@ -431,7 +445,7 @@ Daedalus's, with their tests. The site has a placeholder home page. It isn't liv
 - The other ten presets, each stocked for both editions, and presets of the game master's own.
 
 **Phase 8: At the table.**
-- Running mode, printing, and the players' map.
+- Running mode, printing, the players' map, and sharing a small dungeon by link.
 - *Done when* it has run a real session.
 
 **Why this order:** drawing comes before generating because the map, its data and undo are needed by
@@ -446,7 +460,8 @@ than gone back over. If pins matter sooner than generating, Phases 2 and 3 can s
   most of the work in Phases 5 to 7. Two editions make it larger.
 - **Hexes doubling the work.** Rectangular rooms look ragged on hexes, so hex rooms are grown from
   their middles instead. Packed rooms suit hexes worst, and may be left out for them.
-- **Big levels on a phone.** Phase 1 measures a 100 by 100 level before anything's built on it.
+- **Big levels on a phone.** A 100 by 100 level is smooth on a computer, but hasn't been tried on a real
+  phone.
 - **Losing work.** See [Saving](#saving).
 - **Too many controls.** Generating should take one click from the home page, with everything else
   there to be found later.
@@ -469,7 +484,7 @@ Made while planning, or by Tim where it says so.
 
 ## Open questions
 
-None of these holds up Phase 1.
+The first decides what comes next.
 
 1. **Generating or pins first,** after drawing? Planned as generating, unless Tim says otherwise.
 2. **Which extras?** Five are planned in. Any could be dropped, or swapped for one in the backlog.
