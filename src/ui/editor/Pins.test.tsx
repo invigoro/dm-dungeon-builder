@@ -142,7 +142,7 @@ describe('pins', () => {
     expect(line(2)).toHaveValue('Pearl');
     fireEvent.keyDown(line(2), { key: 'Enter' });
     expect(line(3)).toHaveFocus();
-    expect((await saved()).pins[0].more.loot?.items).toEqual([{ name: 'Silver cup', worth: '' }, { name: 'Pearl', worth: '' }]);
+    expect((await saved()).pins[0].more.loot?.items).toEqual([{ name: 'Silver cup', worth: '', locked: false }, { name: 'Pearl', worth: '', locked: false }]);
   });
 
   it('are added from a room, where there’s space', async () => {

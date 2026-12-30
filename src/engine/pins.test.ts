@@ -57,7 +57,7 @@ describe.each(GRID_KINDS)('pins on %s cells', (kind) => {
   });
 
   it('keep what they said as another kind', () => {
-    let next = writeDetails(addPin(level, first[0], 'loot'), 1, 'loot', { items: [{ name: 'Silver cup', worth: '25 gp' }] });
+    let next = writeDetails(addPin(level, first[0], 'loot'), 1, 'loot', { items: [{ name: 'Silver cup', worth: '25 gp', locked: false }] });
     next = writePin(next, 1, { kind: 'feature' });
     expect(pinTitle(next.pins[0])).toBe('Unnamed feature');
     expect(isBlank(next.pins[0])).toBe(true);
@@ -140,7 +140,7 @@ describe.each(GRID_KINDS)('pins on %s cells', (kind) => {
   it('are found by their words, their kind, or their room', () => {
     let next = writeRoom(level, 2, { name: 'Chapel of Saint Élodie', notes: 'A trap is planned.' });
     next = writePin(addPin(next, first[0], 'trap'), 1, { title: 'Swinging blade' });
-    next = writeDetails(addPin(next, second[0], 'loot'), 2, 'loot', { items: [{ name: 'Priest’s chalice', worth: '50 gp' }] });
+    next = writeDetails(addPin(next, second[0], 'loot'), 2, 'loot', { items: [{ name: 'Priest’s chalice', worth: '50 gp', locked: false }] });
     next = writePin(addPin(next, 0, 'note'), 3, { title: 'Outside' });
     const found = (text: string, ...kinds: (typeof PIN_KINDS)[number][]) => {
       const { rooms, pins } = find(next, { text, kinds })!;
@@ -173,7 +173,7 @@ describe('what pins say', () => {
 
   it('gives each a title from what’s in it, when it has none', () => {
     const more = <K extends keyof typeof BLANK>(kind: K, details: Partial<(typeof BLANK)[K]>) => pinTitle(writeDetails(addPin(level, 5, kind), 1, kind, details).pins[0]);
-    expect(more('encounter', { creatures: [{ count: '3', name: 'wolves' }, { count: '', name: 'their huntsman' }, { count: ' ', name: '' }] })).toBe('3 wolves, their huntsman');
+    expect(more('encounter', { creatures: [{ count: '3', name: 'wolves', danger: '' }, { count: '', name: 'their huntsman', danger: '' }, { count: ' ', name: '', danger: '' }] })).toBe('3 wolves, their huntsman');
     expect(more('inscription', { words: 'Speak,\nfriend' })).toBe('“Speak, friend”');
     expect(more('inscription', { words: 'x'.repeat(200) })).toHaveLength(60);
     expect(more('way', { leadsTo: 'the cellars' })).toBe('Stairs to the cellars');

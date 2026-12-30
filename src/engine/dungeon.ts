@@ -7,6 +7,8 @@
  */
 import type { Settings } from './generate/settings';
 import type { Pin } from './pins';
+import { FIRST_PARTY, type Party } from './rules';
+import type { StockSettings } from './stock/settings';
 import { gridOf } from './topology/grid';
 import type { GridKind } from './topology/topology';
 
@@ -26,7 +28,7 @@ export const DOORS: readonly Edge[] = ['door', 'locked-door', 'barred-door', 'se
 const DOOR_CODES = new Set(DOORS.map(edgeCode));
 export const isDoor = (code: number) => DOOR_CODES.has(code);
 
-/** The rules a dungeon is for. Nothing uses them until Phase 5, but every dungeon names them from the start. */
+/** The rules a dungeon is for. */
 export const RULES = ['dnd-2014', 'dnd-2024', 'other'] as const;
 export type Rules = (typeof RULES)[number];
 
@@ -66,12 +68,16 @@ export interface Level {
   wayIn: number;
   /** What it was last generated as, or null if it never has been: a preset's id, and its settings. */
   recipe: { preset: string; settings: Partial<Settings> } | null;
+  /** What it was last filled as, in the same way, or null if it never has been. */
+  stock: { preset: string; settings: Partial<StockSettings> } | null;
 }
 
 export interface Dungeon {
   id: string;
   title: string;
   rules: Rules;
+  /** Who it's for: how many characters there are, and of what level. */
+  party: Party;
   /** From the top down. */
   levels: readonly Level[];
 }
@@ -114,11 +120,12 @@ export function newLevel(kind: GridKind, width: number, height: number, name = '
     locked: new Uint8Array(grid.cells),
     wayIn: -1,
     recipe: null,
+    stock: null,
   };
 }
 
-export function newDungeon({ title = '', kind = 'square', width = SIZES[0].size, height = width }: { title?: string; kind?: GridKind; width?: number; height?: number } = {}): Dungeon {
-  return { id: newId(), title, rules: 'dnd-2014', levels: [newLevel(kind, width, height)] };
+export function newDungeon({ title = '', kind = 'square', width = SIZES[0].size, height = width, party = FIRST_PARTY }: { title?: string; kind?: GridKind; width?: number; height?: number; party?: Party } = {}): Dungeon {
+  return { id: newId(), title, rules: 'dnd-2014', party, levels: [newLevel(kind, width, height)] };
 }
 
 export const levelOf = ({ levels }: Pick<Dungeon, 'levels'>, id: string): Level | null => levels.find((level) => level.id === id) ?? null;

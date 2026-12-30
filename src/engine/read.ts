@@ -6,6 +6,8 @@
 import { EDGES, GROUNDS, isId, LARGEST, LONGEST, MOST_LEVELS, MOST_ROOMS, NONE, RULES, SMALLEST, SOLID, type Dungeon, type Level, type Room, type Rules } from './dungeon';
 import { readSettings } from './generate/settings';
 import { BLANK, HARDNESS, isWebLink, LINKS, longest, MOST_DOORS, MOST_PINS, MOST_ROWS, PIN_KINDS, ROWS, WAYS, type Pin, type PinKind } from './pins';
+import { FIRST_PARTY, HIGHEST_LEVEL, LARGEST_PARTY, type Party } from './rules';
+import { readStockSettings } from './stock/settings';
 import { gridOf } from './topology/grid';
 import { GRID_KINDS, type GridKind } from './topology/topology';
 import { isIconName } from '../kit/iconNames';
@@ -49,7 +51,8 @@ export function writeDungeon(dungeon: Dungeon): unknown {
     id: dungeon.id,
     title: dungeon.title,
     rules: dungeon.rules,
-    levels: dungeon.levels.map(({ id, name, kind, width, height, scale, ground, edges, roomAt, rooms, pins, locked, wayIn, recipe }) => ({
+    party: dungeon.party,
+    levels: dungeon.levels.map(({ id, name, kind, width, height, scale, ground, edges, roomAt, rooms, pins, locked, wayIn, recipe, stock }) => ({
       id,
       name,
       kind,
@@ -66,6 +69,7 @@ export function writeDungeon(dungeon: Dungeon): unknown {
       locked: packRuns(locked),
       wayIn,
       recipe,
+      stock,
     })),
   };
 }
@@ -119,12 +123,12 @@ function readDetails(data: unknown, kind: PinKind): unknown {
       if (field in ROWS) {
         const blank = ROWS[field as keyof typeof ROWS];
         const rows = (Array.isArray(value) ? value.slice(0, MOST_ROWS) : []).map(fieldsOf).filter((row) => row !== null);
-        return [field, rows.map((row) => Object.fromEntries(Object.keys(blank).map((name) => [name, text(row[name], longest(name))])))];
+        return [field, rows.map((row) => Object.fromEntries(Object.entries(blank).map(([name, empty]) => [name, typeof empty === 'boolean' ? row[name] === true : text(row[name], longest(name))])))];
       }
       // Half a link is no use, and one that isn't to the web could do anything.
       if (LINKS.has(field)) return [field, typeof value === 'string' && value.length <= longest(field) && isWebLink(value) ? value : ''];
       if (field === 'how') return [field, WAYS.find((way) => way === value) ?? 'stairs'];
-      if (field === 'join') return [field, isId(value) ? value : ''];
+      if (field === 'join' || field === 'from') return [field, isId(value) ? value : ''];
       if (field === 'hard') return [field, HARDNESS.some((hard) => hard === value) ? value : ''];
       return [field, text(value, longest(field))];
     }),
@@ -153,6 +157,7 @@ function readPins(data: unknown, cells: number, edges: number): Pin[] {
       notes: text(input.notes, longest('notes')),
       more: Object.fromEntries(PIN_KINDS.flatMap((kind) => (more[kind] === undefined ? [] : [[kind, readDetails(more[kind], kind) ?? BLANK[kind]]]))),
       opens: [...new Set(Array.isArray(input.opens) ? input.opens.filter((edge) => isIn(edge, 0, edges)) : [])].slice(0, MOST_DOORS),
+      ...(input.made === true && { made: true as const, ...(input.locked === true && { locked: true as const }) }),
     });
   }
   return pins;
@@ -177,7 +182,7 @@ function readLevel(data: unknown): Level | null {
   const scale = fieldsOf(input.scale);
   const length = scale?.length;
   const wayIn = Number.isInteger(input.wayIn) ? (input.wayIn as number) : -1;
-  const recipe = fieldsOf(input.recipe);
+  const [recipe, stock] = [fieldsOf(input.recipe), fieldsOf(input.stock)];
   return {
     id: input.id,
     name: text(input.name, LONGEST.name),
@@ -201,7 +206,15 @@ function readLevel(data: unknown): Level | null {
     locked: Uint8Array.from(locked),
     wayIn: wayIn >= 0 && wayIn < grid.cells && ground[wayIn] !== SOLID ? wayIn : -1,
     recipe: recipe && isId(recipe.preset) ? { preset: recipe.preset, settings: readSettings(recipe.settings) } : null,
+    stock: stock && isId(stock.preset) ? { preset: stock.preset, settings: readStockSettings(stock.settings) } : null,
   };
+}
+
+/** A party from untrusted data. A dungeon from before there were any gets the usual one. */
+export function readParty(data: unknown): Party {
+  const input = fieldsOf(data);
+  const within = (value: unknown, most: number, usual: number) => (Number.isInteger(value) && (value as number) >= 1 && (value as number) <= most ? (value as number) : usual);
+  return { size: within(input?.size, LARGEST_PARTY, FIRST_PARTY.size), level: within(input?.level, HIGHEST_LEVEL, FIRST_PARTY.level) };
 }
 
 /** A dungeon from untrusted data, or null if it doesn't hold a whole one. */
@@ -228,6 +241,7 @@ export function readDungeon(data: unknown): Dungeon | null {
     id: input.id,
     title: text(input.title, LONGEST.title),
     rules: RULES.includes(input.rules as Rules) ? (input.rules as Rules) : 'dnd-2014',
+    party: readParty(input.party),
     levels: joined,
   };
 }

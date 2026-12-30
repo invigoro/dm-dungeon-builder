@@ -133,7 +133,7 @@ describe.each(GRID_KINDS)('a saved dungeon of %s cells', (kind) => {
     let [level] = dungeon.levels;
     PIN_KINDS.forEach((each, cell) => (level = addPin(level, cell, each)));
     level = writePin(level, 1, { title: 'Wolves', icon: 'fa:paw', readAloud: 'Growling.', notes: 'They flee at half.' });
-    level = writeDetails(level, 1, 'encounter', { creatures: [{ count: '2d4', name: 'wolves' }], hard: 'low', doing: 'Asleep.' });
+    level = writeDetails(level, 1, 'encounter', { creatures: [{ count: '2d4', name: 'wolves', danger: '' }], hard: 'low', doing: 'Asleep.' });
     level = writeDetails(level, 4, 'puzzle', { puzzle: 'maze', maker: 'https://daedalus.invigoro.me/#m=abc', player: 'https://is.gd/abc' });
     level = { ...level, pins: level.pins.map((pin) => (pin.id === 6 ? { ...pin, opens: [4, 9] } : pin)) };
     const pinned = { ...dungeon, levels: [level] };
@@ -148,7 +148,7 @@ describe.each(GRID_KINDS)('a saved dungeon of %s cells', (kind) => {
     const { cells, edges } = gridOf(data.levels[0]);
     const more = {
       puzzle: { puzzle: 7, maker: 'javascript:alert(1)', player: 'https://daedalus.invigoro.me/" onclick="x' },
-      loot: { items: [{ name: 'Cup', worth: 5, extra: true }, null, 'x'], kept: 'k'.repeat(9000) },
+      loot: { items: [{ name: 'Cup', worth: 5, extra: true, locked: 'yes' }, null, 'x'], kept: 'k'.repeat(9000), from: '../x' },
       encounter: { creatures: 'wolves', hard: 'impossible', doing: null },
       sword: { sharp: true },
       trap: 7,
@@ -170,10 +170,44 @@ describe.each(GRID_KINDS)('a saved dungeon of %s cells', (kind) => {
       encounter: { creatures: [], hard: '', doing: '' },
       trap: BLANK.trap,
       puzzle: { puzzle: '', maker: '', player: '' },
-      loot: { items: [{ name: 'Cup', worth: '' }], kept: 'k'.repeat(2000) },
+      loot: { items: [{ name: 'Cup', worth: '', locked: false }], kept: 'k'.repeat(2000), from: '' },
     });
     data.levels[0].pins = 'none';
     expect(readDungeon(data)!.levels[0].pins).toEqual([]);
+  });
+
+  it('keeps who it’s for, what a level was filled as, and which pins were made up', () => {
+    const dungeon = { ...example(kind), party: { size: 6, level: 11 } };
+    let level = addPin(addPin(addPin(dungeon.levels[0], 1, 'trap'), 2, 'loot'), 3, 'note');
+    level = writeDetails(level, 2, 'loot', { items: [{ name: 'Cup', worth: '5 gp', locked: true }], from: 'my-table' });
+    level = { ...level, stock: { preset: 'castle', settings: { danger: 80 } }, pins: level.pins.map((pin) => (pin.id === 3 ? pin : { ...pin, made: true as const, ...(pin.id === 2 && { locked: true as const }) })) };
+    const filled = { ...dungeon, levels: [level] };
+    expect(readDungeon(saved(filled))).toEqual(filled);
+
+    const data = saved(filled);
+    data.party = { size: 400, level: '3' };
+    data.levels[0].stock = { preset: 'castle', settings: { danger: 900, traps: 'many', luck: 3 } };
+    data.levels[0].pins = [{ id: 1, kind: 'trap', cell: 1, made: 'yes', locked: true }, { id: 2, kind: 'loot', cell: 2, made: true, locked: 1 }];
+    const read = readDungeon(data)!;
+    expect(read.party).toEqual({ size: 4, level: 1 });
+    expect(read.levels[0].stock).toEqual({ preset: 'castle', settings: { danger: 100 } });
+    expect(read.levels[0].pins.map(({ made, locked }) => [made, locked])).toEqual([[undefined, undefined], [true, undefined]]);
+  });
+
+  it('opens one from before there was anything to fill a level with', () => {
+    const data = saved(example(kind));
+    delete data.party;
+    delete data.levels[0].stock;
+    data.levels[0].pins = [
+      { id: 1, kind: 'encounter', cell: 3, more: { encounter: { creatures: [{ count: '3', name: 'wolves' }], hard: 'low', doing: '' } } },
+      { id: 2, kind: 'loot', cell: 4, more: { loot: { items: [{ name: 'Cup', worth: '5 gp' }], kept: '' } } },
+    ];
+    const read = readDungeon(data)!;
+    expect([read.party, read.levels[0].stock]).toEqual([{ size: 4, level: 1 }, null]);
+    expect(read.levels[0].pins.map(({ more }) => more)).toEqual([
+      { encounter: { creatures: [{ count: '3', name: 'wolves', danger: '' }], hard: 'low', doing: '' } },
+      { loot: { items: [{ name: 'Cup', worth: '5 gp', locked: false }], kept: '', from: '' } },
+    ]);
   });
 
   it('locks everything drawn in a level saved before there was anything to generate', () => {

@@ -28,6 +28,8 @@ export interface Creature {
   /** How many: "3", or "2d4". */
   count: string;
   name: string;
+  /** How dangerous it is, as the rules put it: a challenge rating, in D&D. */
+  danger: string;
 }
 /** A way past a challenge, and how hard it is: a DC, or whatever the game uses. */
 export interface WayPast {
@@ -36,7 +38,10 @@ export interface WayPast {
 }
 export interface Item {
   name: string;
+  /** What it would sell for. A magic item says how rare it is too, which is how it's told from the rest. */
   worth: string;
+  /** Whether it stays when the rest is rolled again. */
+  locked: boolean;
 }
 
 /** How hard an encounter is. */
@@ -56,7 +61,8 @@ export const BLANK = {
   puzzle: { puzzle: '', maker: '', player: '' },
   /** `carved` is a link to it in Stele, once it's been worked on there. */
   inscription: { words: '', material: '', lettering: '', carved: '' },
-  loot: { items: [] as readonly Item[], kept: '' },
+  /** `from` is the loot table it's rolled on, by its id, or '' for random loot. */
+  loot: { items: [] as readonly Item[], kept: '', from: '' },
   character: {},
   feature: {},
   /**
@@ -70,9 +76,9 @@ export type Details = typeof BLANK;
 
 /** The lists some kinds have, and a line of each with nothing in it yet. */
 export const ROWS = {
-  creatures: { count: '', name: '' } satisfies Creature,
+  creatures: { count: '', name: '', danger: '' } satisfies Creature,
   ways: { how: '', dc: '' } satisfies WayPast,
-  items: { name: '', worth: '' } satisfies Item,
+  items: { name: '', worth: '', locked: false as boolean } satisfies Item,
 };
 
 export interface Pin {
@@ -91,6 +97,10 @@ export interface Pin {
   more: { readonly [K in PinKind]?: Details[K] };
   /** The doors it opens, by their edges: with a key, a lever, or an answer. */
   opens: readonly number[];
+  /** Set while it says only what filling the level gave it, so there's nothing to lose in it. Filling it again replaces it. */
+  made?: true;
+  /** Set on one like that if it's to be kept all the same. The game master's own are always kept. */
+  locked?: true;
 }
 
 export const MOST_PINS = 1000;
@@ -104,6 +114,7 @@ const LIMITS: Readonly<Record<string, number>> = {
   notes: LONGEST.notes,
   count: 20,
   dc: 30,
+  danger: 10,
   worth: 60,
   how: 300,
   doing: 2000,
@@ -125,7 +136,7 @@ export const longest = (field: string) => LIMITS[field] ?? LONGEST.name;
 /** The fields that hold links, which are followed, so are only ever kept if they're to the web. */
 export const LINKS: ReadonlySet<string> = new Set(['maker', 'player', 'carved']);
 /** The fields that aren't writing: a link, or what's been chosen from a list. */
-const UNWRITTEN: ReadonlySet<string> = new Set([...LINKS, 'how', 'join']);
+const UNWRITTEN: ReadonlySet<string> = new Set([...LINKS, 'how', 'join', 'from']);
 export const isWebLink = (text: string) => /^https:\/\/[^\s"'<>\\]+$/.test(text);
 
 export const pinOf = (level: Pick<Level, 'pins'>, id: number): Pin | null => level.pins.find((pin) => pin.id === id) ?? null;
@@ -153,7 +164,8 @@ export interface Lead {
 export type Leads = ReadonlyMap<number, Lead>;
 export const NO_LEADS: Leads = new Map();
 
-const isEmpty = (row: object) => Object.values(row).every((text) => text.trim() === '');
+const wordsIn = (row: object) => Object.values(row).filter((value) => typeof value === 'string');
+const isEmpty = (row: object) => wordsIn(row).every((text) => text.trim() === '');
 const lines = <Row extends object>(rows: readonly Row[], say: (row: Row) => string) =>
   rows
     .filter((row) => !isEmpty(row))
@@ -188,7 +200,7 @@ export function pinTitle(pin: Pin, leads: Leads = NO_LEADS): string {
 /** Everything written in a pin, as it is now, its links and what it said as another kind left out. */
 export function writtenIn(pin: Pin): string[] {
   const more = Object.entries(detailsOf(pin, pin.kind)).flatMap(([field, value]: [string, string | readonly object[]]) =>
-    UNWRITTEN.has(field) ? [] : typeof value === 'string' ? [value] : value.flatMap((row) => Object.values(row) as string[]),
+    UNWRITTEN.has(field) ? [] : typeof value === 'string' ? [value] : value.flatMap(wordsIn),
   );
   return [pin.title, pin.readAloud, pin.notes, ...more].filter((text) => text.trim() !== '');
 }

@@ -1,5 +1,55 @@
 # Sources
 
+- [Creatures, magic items and rules](#creatures-magic-items-and-rules): from D&D's two System
+  Reference Documents.
+- [What's written for this site](#whats-written-for-this-site): everything else in a filled dungeon.
+- [Pictures](#pictures): from game-icons.net and Font Awesome.
+
+## Creatures, magic items and rules
+
+D&D's free rules are its System Reference Documents: 5.1 for the 2014 edition, and 5.2.1 for 2024's.
+Both are licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/legalcode), and each
+asks for its own statement, word for word. Both are here, and at the foot of the site's pages.
+
+> This work includes material taken from the System Reference Document 5.1 (“SRD 5.1”) by Wizards of
+> the Coast LLC and available at https://dnd.wizards.com/resources/systems-reference-document. The
+> SRD 5.1 is licensed under the Creative Commons Attribution 4.0 International License available at
+> https://creativecommons.org/licenses/by/4.0/legalcode.
+
+> This work includes material from the System Reference Document 5.2.1 (“SRD 5.2.1”) by Wizards of
+> the Coast LLC, available at https://www.dndbeyond.com/srd. The SRD 5.2.1 is licensed under the
+> Creative Commons Attribution 4.0 International License, available at
+> https://creativecommons.org/licenses/by/4.0/legalcode.
+
+| What | From | Where it is |
+| --- | --- | --- |
+| 318 creatures: name, challenge rating, type and page | 5.1 | `src/rules/dnd-2014/creatures.ts` |
+| 301 magic items: name, rarity, sort and page | 5.1 | `src/rules/dnd-2014/magic.ts` |
+| XP for each challenge rating | both, which agree | `src/rules/dnd.ts` |
+| Traps' save DCs, attack bonuses and damage | 5.1 | `src/rules/dnd.ts` |
+| How hard an encounter is: the XP budget by level | 5.2.1, as 5.1 has none | `src/rules/dnd.ts` |
+| What a magic item is worth, by its rarity | 5.2.1, as 5.1 has none | `src/rules/dnd.ts` |
+
+- **How the lists were made:** the text was taken out of the PDF of SRD 5.1 (`SRD_CC_v5.1.pdf`, from
+  dndbeyond.com, fetched on 2026-12-29) with `pdftotext -raw`, and a script picked out each stat
+  block's name, type and challenge rating, and each magic item's name, type and rarity. A few that
+  the layout had muddled were put right by hand.
+- **Changes:** names are in lower case, apart from proper names. An item that comes in several
+  rarities is listed once for each, and so is each giant's belt or potion. "Succubus/Incubus" is two
+  creatures. The plurals are this site's.
+- **Links:** a creature or an item links to its page in the document, on dndbeyond.com. Nothing's
+  copied from its description.
+
+## What's written for this site
+
+Neither document says any of this, and none of it is taken from another book:
+
+- which creatures would be found together, and in which presets (`src/rules/dnd-2014/bands.ts`)
+- what creatures are doing when they're found
+- how much loot there is, and how rare its magic items are, at each level (`src/rules/dnd.ts`)
+- the traps, obstacles, sights, people, inscriptions, hiding places and ordinary treasure in each
+  preset (`src/presets/contents/`)
+
 ## Pictures
 
 What's in a dungeon is marked with pictures. They come from two sets, which the picker searches

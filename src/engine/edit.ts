@@ -188,11 +188,31 @@ export function renumberRoom(level: Level, id: number, number: number): Level {
   return { ...level, rooms };
 }
 
-/** Locks cells, so that rerolling leaves them alone, or lets them go. */
+/** Locks cells, so that rerolling leaves them alone, or lets them go. Whatever was made up for them is locked or let go too. */
 export function lock(level: Level, cells: readonly number[], locked: boolean): Level {
   const next = level.locked.slice();
   for (const cell of cells) next[cell] = Number(locked);
-  return same(next, level.locked) ? level : { ...level, locked: next };
+  const inside = new Set(cells);
+  const pins = level.pins.map((pin) => (inside.has(pin.cell) ? withLock(pin, locked) : pin));
+  const changed = pins.some((pin, i) => pin !== level.pins[i]);
+  if (same(next, level.locked)) return changed ? { ...level, pins } : level;
+  return { ...level, locked: next, ...(changed && { pins }) };
+}
+
+/** A pin that was made up, locked or not. The game master's own have no need of it. */
+function withLock(pin: Pin, locked: boolean): Pin {
+  if (!pin.made || locked === (pin.locked === true)) return pin;
+  const { locked: _, ...rest } = pin;
+  return locked ? { ...rest, locked: true } : rest;
+}
+
+/** Keeps a pin that was made up when the level's filled again, or lets it go. Keeping it locks its room too, so that it has somewhere to be. */
+export function lockPin(level: Level, id: number, locked: boolean): Level {
+  const pin = pinOf(level, id);
+  const next = pin && withLock(pin, locked);
+  if (!next || next === pin) return level;
+  const changed = { ...level, pins: level.pins.map((each) => (each === pin ? next : each)) };
+  return locked ? byHand(level, changed, [pin.cell]) : changed;
 }
 
 /** Makes a cell the way in, or, with -1, leaves the level without one. Only that cell is locked, as nothing round it has changed. */
@@ -253,17 +273,19 @@ export function newPinId(level: Level): number {
 /** Puts a pin in a cell that hasn't one: a new one, or a copy of another. Its id is `newPinId`’s. */
 export function addPin(level: Level, cell: number, from: PinKind | Pin): Level {
   if (cell < 0 || cell >= level.ground.length || pinAt(level, cell) || level.pins.length >= MOST_PINS) return level;
-  const made: Omit<Pin, 'id' | 'cell' | 'opens'> = typeof from === 'string' ? { kind: from, icon: '', title: '', readAloud: '', notes: '', more: {} } : from;
+  const { made: _made, locked: _locked, ...made }: Omit<Pin, 'id' | 'cell' | 'opens'> = typeof from === 'string' ? { kind: from, icon: '', title: '', readAloud: '', notes: '', more: {} } : from;
   // A copy doesn't open what the first one does, as there's seldom a second key, nor lead where it leads.
   const more = made.more.way ? { ...made.more, way: { ...made.more.way, join: '' } } : made.more;
   return byHand(level, { ...level, pins: [...level.pins, { ...made, id: newPinId(level), cell, more, opens: [] }] }, [cell]);
 }
 
-/** Changes one pin. */
+/** Changes one pin, which makes it the game master's own. */
 function withPin(level: Level, id: number, change: (pin: Pin) => Pin): Level {
   const pin = pinOf(level, id);
-  const next = pin && change(pin);
-  return !pin || !next || next === pin ? level : byHand(level, { ...level, pins: level.pins.map((each) => (each === pin ? next : each)) }, [next.cell]);
+  const changed = pin && change(pin);
+  if (!pin || !changed || changed === pin) return level;
+  const { made: _made, locked: _locked, ...next } = changed;
+  return byHand(level, { ...level, pins: level.pins.map((each) => (each === pin ? next : each)) }, [next.cell]);
 }
 
 const changes = <T extends object>(before: T, change: Partial<T>) => (Object.keys(change) as (keyof T)[]).some((key) => before[key] !== change[key]);
