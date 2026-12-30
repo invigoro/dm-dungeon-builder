@@ -84,6 +84,9 @@ describe('who’s met', () => {
     expect(one(row('3 wolves and 1 huntsman (CR 1/2)')).creatures).toEqual([{ count: '3', name: 'wolves', danger: '1/4' }, { count: '1', name: 'huntsman', danger: '1/2' }]);
     // Dice are rolled, so that it can be measured.
     expect(one(row('wolves', { count: '2d4' })).creatures[0].count).toMatch(/^[2-8]$/);
+    // One of them is called what one's called.
+    const found = Array.from({ length: 40 }, (_, seed) => ['Smugglers', 'wolves'].map((who) => ownEncounter([roster(row(who, { count: '1d2' }))], wanting(), PARTY, rules, mulberry32(seed))!.creatures[0])).flat();
+    expect([...new Set(found.map(({ count, name }) => `${count} ${name}`))].sort()).toEqual(['1 Smuggler', '1 wolf', '2 Smugglers', '2 wolves']);
   });
 
   it('is found only where it lives', () => {

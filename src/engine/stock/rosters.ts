@@ -6,7 +6,7 @@ import { howMany, rollIn } from '../loot/dice';
 import { longest, MOST_ROWS, type Creature } from '../pins';
 import type { Hardness, Mind, Monster, Party, Ruleset } from '../rules';
 import { readTableOf } from '../../kit/csv';
-import { plural } from '../../kit/plural';
+import { plural, singular } from '../../kit/plural';
 import type { Random } from '../../kit/rng';
 import { measure, MOST, type Measure } from './encounters';
 import { isFilled, listSuits, placesIn, readList, spanOf, suits, weightIn, weightOf, type Kind, type OwnList, type OwnRow, type Where } from './lists';
@@ -80,10 +80,12 @@ export const asTyped = (name: string, typed: string) => (/^\p{Lu}/u.test(typed) 
 function meet(row: RosterRow, wanted: Hardness, party: Party, rules: Ruleset, random: Random): OwnEncounter & { is: Measure['hard'] | null } {
   const [said, group] = [hardnessIn(row.danger), everyone(row)];
   const creatures = group.map((each) => {
-    const name = each.name.trim();
-    const known = rules.monster(name);
+    const typed = each.name.trim();
+    const known = rules.monster(typed);
     const danger = hardnessIn(each.danger) ? '' : each.danger.trim().replace(/^cr\s*/i, '');
     const count = rollIn(each.count.trim(), random).replace(/\s+/g, ' ');
+    // "1d6 smugglers" can turn out to be one smuggler.
+    const name = count === '1' && each.count.trim() !== '1' ? (known ? asTyped(known.name, typed) : singular(typed)) : typed;
     return { count, name, danger: (danger || (known?.danger ?? '')).slice(0, longest('danger')), known };
   });
   const [first] = creatures;
