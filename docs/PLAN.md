@@ -14,11 +14,11 @@ changes two things:
 
 The site must be static, hosted on GitHub Pages, and everything runs in the browser.
 
-**Current phase:** Phases 0 to 6 are done: a dungeon of several levels can be generated or drawn by
-hand, joined by stairs, filled with encounters, traps and loot for a party under either of D&D's
-editions or for another game, looked over for mistakes, and kept. The site went live as Minos, at
-https://minos.invigoro.me/, on 2026-12-30. Phase 7 is under way: its ten places are in, and presets of
-the game master's own are still to come.
+**Current phase:** Phases 0 to 7 are done: a dungeon of several levels can be generated, as any of
+fifteen kinds of place or one of the game master's own, or drawn by hand. It can be joined by stairs,
+filled with encounters, traps and loot for a party under either of D&D's editions or for another game,
+looked over for mistakes, and kept. The site went live as Minos, at https://minos.invigoro.me/, on
+2026-12-30. Phase 8 is next, and hasn't been started.
 
 ## What was asked for, and where it is
 
@@ -132,7 +132,10 @@ in each one's list, and saying which creatures suit it.
 - **Phase 7:** temple, crypt, abandoned city, sewers, mine, docks, ship, wizard's tower, volcano,
   underworld. Tim asked for the abandoned city, which takes the place of the ruins planned at first, as
   the two would have been much the same map.
-- **The game master's own:** any preset's settings can be changed and kept under a new name.
+- **The game master's own:** any preset's settings can be changed and kept under a new name, along with
+  what it's filled like and with how much. It can then be chosen wherever a preset can. A level remembers
+  the preset and the settings, not the name, so a dungeon opens the same in a browser without that place,
+  and changing or removing the place never changes a dungeon.
 
 Settings show plain choices first (how crowded, how many loops, how many doors), with the layout's own
 numbers behind **More settings**. What it's filled with has settings of its own.
@@ -385,7 +388,8 @@ edition" or "5E compatible".
 - **The page always says** whether the dungeon is saved. Daedalus lets a failed save pass quietly,
   but losing weeks of notes would be much worse than losing a puzzle.
 - **To a file:** one dungeon or all of them, exported and imported. This is the real backup, as
-  browsers can clear what sites store. Either has the game master's [lists](#your-own-lists) too.
+  browsers can clear what sites store. Either has the game master's [lists](#your-own-lists) too, and the
+  file of all of them has their own kinds of place.
 - **The address** holds only the dungeon's id (`#d=…`), not the dungeon, which would be too long.
 - **Share a link** (Phase 8) packs a small dungeon into a link, for another game master. It says when one is
   too long, and offers the file instead.
@@ -471,6 +475,7 @@ src/
     stock/                    • filling a level: what goes where, encounters, and the settings; the
                                 game master's own lists of creatures; changing a dungeon's rules
     loot/                     • finding loot, the game master's tables, dice, money and the tally
+    ownPlaces.ts              • kinds of place that are the game master's own
   presets/                    • a file for each preset, and the list of them
     contents/                 • what each is filled with, loaded apart from the page
   rules/                      • the sets of rules, loaded only when needed
@@ -486,6 +491,7 @@ src/
     NewDungeon.tsx · YourDungeons.tsx · OpenDungeon.tsx   • starting, listing and opening dungeons
     OwnLists.tsx · lists.ts   • the game master's own lists, of either sort; keeping them, for every page
     CreatureLists.tsx · rosters.ts · LootTables.tsx · tables.ts   • what's particular to each sort
+    ownPlaces.ts · OwnPlaceFields.tsx · PlaceOptions.tsx   • the game master's own places; choosing any place
     carrying.ts               • files, with the lists that a dungeon uses
     useSupplies.ts            • the rules, and what the presets are filled with, once they've loaded
     SizePicker.tsx · PartyFields.tsx · RulesFields.tsx   • how big a level is; who and what it's for
@@ -596,8 +602,19 @@ Daedalus's, with their tests. The site has a placeholder home page. It isn't liv
   credit for D&D's documents is at the foot of the home page whatever the rules, as the site holds
   material from both.
 
-**Phase 7: More places.**
+**Phase 7: More places.** *(done; see below for what changed)*
 - The other ten presets, each stocked for both editions, and presets of the game master's own.
+- *Checked:* every preset is generated from a thousand seeds in squares and in hexes, with every room
+  reachable. Each is filled from 90 of both, 60 under 2014's rules and 30 under 2024's, with nothing the
+  check complains of. Each finds enough creatures for any party, in both editions. Filled levels of all ten were read through, under 2024's rules and for another
+  game, which had no D&D words in them. In Chrome, on a computer and at a phone's width, a place was made in
+  the editor, and found and used from the home page.
+- *Not checked:* a real phone, as before.
+- *Changed from the plan:* the abandoned city took the place of the ruins, as Tim asked for one. A temple, a
+  ship, a tower and the docks needed plans for their shapes, so they weren't data alone. Two settings were
+  added for every preset they suit: dead ends, and walls that have fallen down. A place of the game master's
+  own keeps how it's filled as well as how it's made. One dungeon's file doesn't carry it, as the dungeon
+  doesn't need it.
 
 **Phase 8: At the table.**
 - Running mode, printing, the players' map, and sharing a small dungeon by link.

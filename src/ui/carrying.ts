@@ -1,5 +1,5 @@
 /**
- * Taking dungeons, and the game master's own lists, to a file and back. A dungeon's file carries the lists
+ * Taking dungeons, and the game master's own lists and places, to a file and back. A dungeon's file carries the lists
  * it uses, so that it can still be filled from them in another browser.
  */
 import type { Dungeon } from '../engine/dungeon';
@@ -7,9 +7,10 @@ import { missingFrom, tableNamed, YOUR_ITEMS, type LootTable } from '../engine/l
 import { detailsOf } from '../engine/pins';
 import { readDungeon } from '../engine/read';
 import { asUsed, MOST_LINES, type OwnList } from '../engine/stock/lists';
-import { addAll, exportFile, rosterShelf, tableShelf, type Entry, type Exported, type Shelf } from '../kit/library';
+import { addAll, exportFile, placeShelf, rosterShelf, tableShelf, type Entry, type Exported, type Shelf } from '../kit/library';
 import { entryOf } from './editor/saver';
 import type { ListStore } from './lists';
+import { ownPlaces } from './ownPlaces';
 import { rosters } from './rosters';
 import { tables } from './tables';
 
@@ -56,6 +57,7 @@ export interface Brought {
   dungeons: number;
   tables: number;
   rosters: number;
+  places: number;
   same: number;
   unread: number;
 }
@@ -63,15 +65,17 @@ export interface Brought {
 /** Keeps everything that a file holds. It throws if the browser won't. */
 export async function bringIn(found: Exported): Promise<Brought> {
   const good = found.dungeons.filter((entry) => readDungeon(entry.data) !== null);
-  const [goodTables, goodRosters] = [found.tables.filter(tables.isOne), found.creatures.filter(rosters.isOne)];
-  await Promise.all([tables.save(), rosters.save()]);
+  const [goodTables, goodRosters, goodPlaces] = [found.tables.filter(tables.isOne), found.creatures.filter(rosters.isOne), found.places.filter(ownPlaces.isOne)];
+  await Promise.all([tables.save(), rosters.save(), ownPlaces.save()]);
   const added = {
     dungeons: await addAll(good),
     tables: goodTables.length > 0 ? await tableShelf.addAll(await asHere(tableShelf, tables.isOne, goodTables)) : 0,
     rosters: goodRosters.length > 0 ? await rosterShelf.addAll(await asHere(rosterShelf, rosters.isOne, goodRosters)) : 0,
+    places: goodPlaces.length > 0 ? await placeShelf.addAll(goodPlaces) : 0,
   };
   if (added.tables > 0) await tables.find();
   if (added.rosters > 0) await rosters.find();
-  const all = good.length + goodTables.length + goodRosters.length;
-  return { ...added, same: all - added.dungeons - added.tables - added.rosters, unread: found.dungeons.length - good.length };
+  if (added.places > 0) await ownPlaces.find();
+  const all = good.length + goodTables.length + goodRosters.length + goodPlaces.length;
+  return { ...added, same: all - added.dungeons - added.tables - added.rosters - added.places, unread: found.dungeons.length - good.length };
 }

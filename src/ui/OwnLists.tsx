@@ -3,7 +3,7 @@ import { newId, type Dungeon } from '../engine/dungeon';
 import { longest } from '../engine/pins';
 import { MOST_LINES, placesIn, type OwnList, type OwnRow } from '../engine/stock/lists';
 import { listed } from '../kit/icons';
-import { PRESETS } from '../presets';
+import { aKindOf, PRESETS } from '../presets';
 import type { ListStore } from './lists';
 import { Rows, type Column } from './Rows';
 
@@ -129,7 +129,7 @@ function ListEditor<Row extends OwnRow>({ store, one, example, list, columns, bl
         <span>Use it in {using ? 'every dungeon that doesn’t say otherwise' : 'every dungeon'}</span>
       </label>
       <details>
-        <summary>{list.places.length === 0 ? 'Suits anywhere' : `Suits a ${listed(PRESETS.filter((each) => list.places.includes(each.id)).map((each) => each.name.toLowerCase())) || 'kind of place that isn’t here'}`}</summary>
+        <summary>{list.places.length === 0 ? 'Suits anywhere' : `Suits ${listed(PRESETS.filter((each) => list.places.includes(each.id)).map(aKindOf)) || 'a kind of place that isn’t here'}`}</summary>
         <div className="places-list" role="group" aria-label="Where it suits">
           {PRESETS.map((each) => (
             <label key={each.id} className="check">

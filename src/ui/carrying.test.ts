@@ -7,6 +7,7 @@ import { readDungeon } from '../engine/read';
 import { BLANK_CREATURE, type Roster } from '../engine/stock/rosters';
 import { exportFile, readExport, rosterShelf, tableShelf } from '../kit/library';
 import { bringIn, dungeonFile } from './carrying';
+import { ownPlaces } from './ownPlaces';
 import { rosters } from './rosters';
 import { tables } from './tables';
 
@@ -17,6 +18,7 @@ function anotherBrowser() {
   vi.stubGlobal('indexedDB', new IDBFactory());
   tables.forget();
   rosters.forget();
+  ownPlaces.forget();
 }
 
 const table = (id: string, mixed: boolean, ...names: string[]): LootTable => ({ id, name: id, mixed, places: [], rows: names.map((name) => ({ ...BLANK_ROW, name })) });
@@ -51,7 +53,7 @@ it('it’s filled from them in another browser, where nothing else is', async ()
   await keepAll([table('mixed', true, 'A cup')], [roster('moor', true)]);
   const text = dungeonFile(rolledOn(''), 9);
   anotherBrowser();
-  expect(await bringIn(readExport(text)!)).toEqual({ dungeons: 1, tables: 1, rosters: 1, same: 0, unread: 0 });
+  expect(await bringIn(readExport(text)!)).toEqual({ dungeons: 1, tables: 1, rosters: 1, places: 0, same: 0, unread: 0 });
   expect([tables.now().lists[0], rosters.now().lists[0]]).toMatchObject([{ id: 'mixed', mixed: false }, { id: 'moor', mixed: false, rows: [{ name: 'moor wolf' }] }]);
 });
 
@@ -60,7 +62,7 @@ it('lists that are here already keep how they’re used, and the newer of each s
   const text = dungeonFile(rolledOn(''), 9);
   expect(await bringIn(readExport(text)!)).toMatchObject({ dungeons: 1, tables: 0, rosters: 0, same: 2 });
   const newer = { ...table('mixed', false, 'A better cup') };
-  expect(await bringIn({ dungeons: [], tables: [{ id: 'mixed', title: '', saved: 99, data: newer }], creatures: [] })).toMatchObject({ tables: 1, same: 0 });
+  expect(await bringIn({ dungeons: [], tables: [{ id: 'mixed', title: '', saved: 99, data: newer }], creatures: [], places: [] })).toMatchObject({ tables: 1, same: 0 });
   expect(tables.now().lists).toEqual([{ ...newer, mixed: true }]);
 });
 
@@ -72,7 +74,16 @@ it('Your items has what’s in both, as every browser has one', async () => {
   expect(await bringIn(readExport(theirs)!)).toMatchObject({ tables: 0, same: 1 });
 });
 
+it('the game master’s own places go with everything else, but not with one dungeon', async () => {
+  const flooded = { id: 'flooded', name: 'Flooded mine', base: 'mine', settings: { rough: 100 }, stock: { preset: 'sewers', settings: {} } };
+  const text = exportFile([], [], [], [{ id: 'flooded', title: 'Flooded mine', saved: 3, data: flooded }]);
+  expect(await bringIn(readExport(text)!)).toMatchObject({ dungeons: 0, places: 1, same: 0 });
+  expect(ownPlaces.now().lists).toEqual([flooded]);
+  expect(await bringIn(readExport(text)!)).toMatchObject({ places: 0, same: 1 });
+  expect(readExport(dungeonFile(rolledOn(''), 9))!.places).toEqual([]);
+});
+
 it('what can’t be read is left out', async () => {
   const bad = { id: 'x', title: '', saved: 1, data: { rows: 'none' } };
-  expect(await bringIn({ dungeons: [bad], tables: [bad], creatures: [bad] })).toEqual({ dungeons: 0, tables: 0, rosters: 0, same: 0, unread: 1 });
+  expect(await bringIn({ dungeons: [bad], tables: [bad], creatures: [bad], places: [bad] })).toEqual({ dungeons: 0, tables: 0, rosters: 0, places: 0, same: 0, unread: 1 });
 });

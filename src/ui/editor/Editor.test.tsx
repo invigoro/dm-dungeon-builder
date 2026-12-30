@@ -219,7 +219,7 @@ describe('generating', () => {
     fireEvent.change(screen.getByLabelText('Doors'), { target: { value: '0' } });
     fireEvent.change(screen.getByLabelText('Secret doors'), { target: { value: '0' } });
     click(/Reroll the level/);
-    click('Back to the dungeon’s own');
+    click('Back to the usual');
     expect(screen.getByLabelText('Doors')).toHaveValue(String(dungeonPreset.settings.doors));
     const level = await saved();
     expect(level.recipe).toEqual({ preset: 'dungeon', settings: { doors: 0, secret: 0 } });

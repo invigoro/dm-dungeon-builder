@@ -50,8 +50,12 @@ export function listStore<List extends Pick<OwnList, 'id' | 'name'>>(shelf: Shel
   const times = new Map<string, number>();
   /** Those that have changed since they were saved. */
   const waiting = new Map<string, List>();
+  /** Those that are being taken away, which may be found until that's done. */
+  const going = new Set<string>();
   let timer: ReturnType<typeof setTimeout> | undefined;
   let writing: Promise<void> | null = null;
+  /** How many times any have been changed, to tell when what's been found is out of date already. */
+  let changes = 0;
 
   const nameOf = (list: List) => list.name.trim() || unnamed;
   /** A list as it was kept, if it can be read. */
@@ -61,14 +65,19 @@ export function listStore<List extends Pick<OwnList, 'id' | 'name'>>(shelf: Shel
   };
 
   async function find() {
-    await save();
     try {
-      const found = await shelf.entries();
-      const there = new Map(found.flatMap((entry) => listIn(entry) ?? []).map((list) => [list.id, list]));
+      let found: Entry[];
+      let known: number;
+      do {
+        await save();
+        known = changes;
+        found = await shelf.entries();
+      } while (changes !== known);
+      const there = new Map(found.flatMap((entry) => (going.has(entry.id) ? [] : (listIn(entry) ?? []))).map((list) => [list.id, list]));
       for (const { id, saved } of found) if (!waiting.has(id)) times.set(id, saved);
-      const known = state.lists.flatMap(({ id }) => waiting.get(id) ?? there.get(id) ?? []);
+      const here = state.lists.flatMap(({ id }) => waiting.get(id) ?? there.get(id) ?? []);
       const rest = [...there.values()].filter(({ id }) => !state.lists.some((list) => list.id === id)).sort((one, other) => nameOf(one).localeCompare(nameOf(other)));
-      change({ lists: [...known, ...rest], keeping: 'kept' });
+      change({ lists: [...here, ...rest], keeping: 'kept' });
     } catch {
       change({ keeping: 'blocked' });
     }
@@ -113,6 +122,7 @@ export function listStore<List extends Pick<OwnList, 'id' | 'name'>>(shelf: Shel
     const there = state.lists.some(({ id }) => id === list.id);
     change({ lists: there ? state.lists.map((each) => (each.id === list.id ? list : each)) : [...state.lists, list], said: '' });
     waiting.set(list.id, list);
+    changes++;
     clearTimeout(timer);
     timer = setTimeout(() => void save(), 400);
   }
@@ -121,10 +131,14 @@ export function listStore<List extends Pick<OwnList, 'id' | 'name'>>(shelf: Shel
     const list = state.lists.find((each) => each.id === id);
     if (!list) return;
     waiting.delete(id);
+    going.add(id);
+    changes++;
     change({ lists: state.lists.filter((each) => each !== list), said: `Removed “${nameOf(list)}”.` });
     await writing;
     times.delete(id);
     await shelf.forget(id).catch(() => change({ keeping: 'blocked' }));
+    changes++;
+    going.delete(id);
   }
 
   function listen(listener: () => void) {

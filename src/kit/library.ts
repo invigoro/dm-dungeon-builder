@@ -114,6 +114,8 @@ export const { entries, entry, keep, forget, addAll } = shelf('dungeons');
 export const tableShelf = shelf('loot-tables');
 /** The game master's lists of creatures. */
 export const rosterShelf = shelf('creature-lists');
+/** The kinds of place that are the game master's own. */
+export const placeShelf = shelf('places');
 
 /** Asks the browser not to clear what's kept here when it runs short of space. It may say no. */
 export async function askToKeep(): Promise<void> {
@@ -130,11 +132,13 @@ export interface Exported {
   tables: readonly Entry[];
   /** Lists of creatures. */
   creatures: readonly Entry[];
+  /** Kinds of place. */
+  places: readonly Entry[];
 }
 
-/** Dungeons as a file, and the game master's own lists if there are any, to keep or to move to another browser. */
-export const exportFile = (dungeons: readonly Entry[], tables: readonly Entry[] = [], creatures: readonly Entry[] = []) =>
-  JSON.stringify({ format: 'dungeons', v: 1, dungeons, ...(tables.length > 0 && { tables }), ...(creatures.length > 0 && { creatures }) }, null, 1);
+/** Dungeons as a file, and the game master's own lists and places if there are any, to keep or to move to another browser. */
+export const exportFile = (dungeons: readonly Entry[], tables: readonly Entry[] = [], creatures: readonly Entry[] = [], places: readonly Entry[] = []) =>
+  JSON.stringify({ format: 'dungeons', v: 1, dungeons, ...(tables.length > 0 && { tables }), ...(creatures.length > 0 && { creatures }), ...(places.length > 0 && { places }) }, null, 1);
 
 /** What's in a file, or null if it isn't one of this site's. */
 export function readExport(text: string): Exported | null {
@@ -142,7 +146,7 @@ export function readExport(text: string): Exported | null {
     const data = JSON.parse(text);
     if (data?.format !== 'dungeons' || data.v !== 1 || !Array.isArray(data.dungeons)) return null;
     const entriesIn = (list: unknown) => (Array.isArray(list) ? list.filter(isEntry) : []);
-    return { dungeons: entriesIn(data.dungeons), tables: entriesIn(data.tables), creatures: entriesIn(data.creatures) };
+    return { dungeons: entriesIn(data.dungeons), tables: entriesIn(data.tables), creatures: entriesIn(data.creatures), places: entriesIn(data.places) };
   } catch {
     return null;
   }

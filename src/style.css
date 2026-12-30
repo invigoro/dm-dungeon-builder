@@ -74,6 +74,12 @@ textarea {
   border-radius: 6px;
 }
 
+/* A list with a long name in it, such as one of the game master's own places. */
+select {
+  max-width: 100%;
+  text-overflow: ellipsis;
+}
+
 input::placeholder,
 textarea::placeholder {
   color: var(--muted);

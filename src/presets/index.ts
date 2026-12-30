@@ -20,3 +20,6 @@ export const PRESETS: readonly Preset[] = [dungeon, castle, cave, labyrinth, for
 
 /** A preset by its id, or null if there isn't one, as when a newer version of the site made the level. */
 export const presetOf = (id: string | undefined): Preset | null => PRESETS.find((preset) => preset.id === id) ?? null;
+
+/** "a cave", "an abandoned city" or "sewers", for the middle of a sentence. */
+export const aKindOf = ({ name }: Preset): string => (/s$/.test(name) ? '' : /^[AEIOU]/.test(name) ? 'an ' : 'a ') + name.toLowerCase();

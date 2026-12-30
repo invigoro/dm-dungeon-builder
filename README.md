@@ -17,6 +17,8 @@ order.
   numbered and named. There are fifteen kinds of place: a dungeon, castle, cave, labyrinth, forest,
   temple, crypt, abandoned city, sewers, mine, docks, ship, wizard's tower, volcano and underworld. Or
   start with an empty level, and draw it yourself.
+- **Make kinds of place of your own:** change a place's settings, and what it's filled with, then keep that
+  under a name of yours. It's there to choose for any level, and for new dungeons.
 - **Fill it** for a party of any size and level, in one click: encounters, traps, things in the way,
   people, sights and loot, to suit each room. The room furthest in has a hard fight and the best loot.
   Settings say how much there is of each, and how dangerous it is.
@@ -60,7 +62,8 @@ order.
 
 Dungeons are saved as they're drawn, in the browser they were made in, and nothing is sent anywhere.
 Browsers can clear what sites keep, so export them to a file now and then. The file also moves them to
-another browser, along with your lists. One dungeon's file takes the lists it uses with it.
+another browser, along with your lists and your own kinds of place. One dungeon's file takes the lists it
+uses with it.
 
 How hard an encounter is, and what magic items are worth, are measured by the free 2024 rules, as the
 2014 ones don't say. The traps, treasure and everything else were written for this site.

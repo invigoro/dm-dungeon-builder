@@ -10,6 +10,7 @@ import { addLevel, moveLevel, removeLevel, type Adding } from '../../engine/leve
 import { canRoll, type LootTable } from '../../engine/loot/tables';
 import { detailsOf, KIND_NAMES, MOST_ROWS, pinAt, pinOf, pinTitle, type Item, type Pin } from '../../engine/pins';
 import { roomPlaces } from '../../engine/rooms';
+import { ownMatching } from '../../engine/ownPlaces';
 import { changeRules, replace, settle, strays, swap, type Changing } from '../../engine/stock/changeover';
 import { asUsed } from '../../engine/stock/lists';
 import { canMeet } from '../../engine/stock/rosters';
@@ -25,6 +26,7 @@ import { PRESETS, presetOf } from '../../presets';
 import { MATERIALS } from '../../sisters/stele';
 import { dungeonFile } from '../carrying';
 import { IconCredit } from '../IconCredit';
+import { ownPlaces } from '../ownPlaces';
 import { rosters as rosterStore } from '../rosters';
 import { tables as tableStore } from '../tables';
 import { useOthers, useSupplies } from '../useSupplies';
@@ -138,6 +140,9 @@ export function Editor({ dungeon: opened, last, onOpen, onReload }: EditorProps)
     preset: stocks[level.id]?.preset ?? (recipes[level.id] ? recipe.preset.id : (presetOf(level.stock?.preset)?.id ?? recipe.preset.id)),
     settings: stocks[level.id]?.settings ?? level.stock?.settings ?? {},
   };
+  const { lists: places } = ownPlaces.use();
+  /** Which of the game master's own places it is, if it's one of those. */
+  const own = recipe.own === undefined ? ownMatching(places, { base: recipe.preset.id, settings: recipe.settings, stock }) : (places.find(({ id }) => id === recipe.own) ?? null);
 
   function choose(next: Chosen | null) {
     setChosen(next);
@@ -386,11 +391,11 @@ export function Editor({ dungeon: opened, last, onOpen, onReload }: EditorProps)
     goTo({ what: 'pin', id: lead.pin }, there);
     setSheet(false);
   }
-  function add(made: Adding, filling: boolean) {
+  function add(made: Adding, filled: Stock | null) {
     const next = addLevel(dungeon, made);
     const added = levelOf(next, made.level.id);
     if (!added) return;
-    const making = filling && made.making ? stocking({ preset: made.making.preset.id, settings: {} }, next, added.id) : null;
+    const making = filled && stocking(filled, next, added.id);
     apply(() => (making ? withLevel(next, added.id, (level) => fill(level, making)) : next));
     goToLevel(added);
     setSettings((settings) => ({ ...settings, tool: made.making ? 'select' : FIRST_SETTINGS.tool }));
@@ -697,7 +702,14 @@ export function Editor({ dungeon: opened, last, onOpen, onReload }: EditorProps)
               <GeneratePanel
                 level={level}
                 recipe={recipe}
+                stock={stock}
+                own={own}
                 onChange={(recipe) => setRecipes({ ...recipes, [level.id]: recipe })}
+                onChoose={(place) => {
+                  setRecipes({ ...recipes, [level.id]: { preset: place.preset, settings: place.settings, own: place.own?.id ?? '' } });
+                  // The game master's own say what they're filled with, which goes with them when they do.
+                  if (place.own || own) setStocks({ ...stocks, [level.id]: place.own ? place.stock : { settings: {} } });
+                }}
                 onGenerate={() => {
                   setSheet(false);
                   reroll((making) => generate(level, making));

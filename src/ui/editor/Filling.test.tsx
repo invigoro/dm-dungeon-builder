@@ -37,7 +37,7 @@ describe('filling a level', () => {
     const { saved } = await openFilled(made(false));
     write('How many characters', '2');
     write('Their level', '12');
-    write('Like a', 'cave');
+    write('Like', 'cave');
     for (const name of ['Traps', 'Treasure', 'People, sights and obstacles']) write(name, '0');
     click(/Fill the rooms/);
     const dungeon = await saved();

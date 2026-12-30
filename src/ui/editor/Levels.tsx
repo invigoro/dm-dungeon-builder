@@ -1,13 +1,14 @@
 import { useId, useState, type ReactNode } from 'react';
 import { levelName, LONGEST, MOST_LEVELS, newLevel, roomOf, SOLID, type Dungeon, type Level } from '../../engine/dungeon';
-import type { Preset } from '../../engine/generate/settings';
 import { freeName, type Adding } from '../../engine/levels';
 import { detailsOf, longest, pinOf, pinTitle, WAY_NAMES, WAYS, type Lead, type Pin, type WayKind } from '../../engine/pins';
 import type { GridKind } from '../../engine/topology/topology';
 import { looseWays, type EndId } from '../../engine/ways';
 import { randomSeed } from '../../kit/rng';
-import { PRESETS } from '../../presets';
+import { usePlaces } from '../ownPlaces';
+import { PlaceOptions } from '../PlaceOptions';
 import { SizePicker, type Size } from '../SizePicker';
+import type { Stock } from './FillPanel';
 import { roomTitle } from './panels';
 
 /** Which of the levels next to this one shows through it, if either. */
@@ -77,8 +78,8 @@ interface NewLevelProps {
   where: Adding['where'];
   /** The way on that level that's to lead to it, or 0 for a new one. */
   pin: number;
-  /** Adds it, and fills it if it's asked to. */
-  onAdd(adding: Adding, fill: boolean): void;
+  /** Adds it, and fills it if it's said what with. */
+  onAdd(adding: Adding, stock: Stock | null): void;
   onClose(): void;
 }
 
@@ -87,7 +88,10 @@ export function NewLevel({ dungeon, level, where: first, pin: pinId, onAdd, onCl
   const id = useId();
   const pin = pinOf(level, pinId);
   const [where, setWhere] = useState(first);
-  const [preset, setPreset] = useState<Preset | null>(PRESETS[0]);
+  const places = usePlaces();
+  const [chosen, setChosen] = useState(places[0].key);
+  /** What to generate, or nothing if it's to be drawn. */
+  const place = places.find(({ key }) => key === chosen);
   // Stairs that say where they lead have named it already.
   const [name, setName] = useState(pin ? detailsOf(pin, 'way').leadsTo.trim().replace(/^the /i, '').replace(/^./, (letter) => letter.toUpperCase()) : '');
   const [kind, setKind] = useState<GridKind>(level.kind);
@@ -104,8 +108,8 @@ export function NewLevel({ dungeon, level, where: first, pin: pinId, onAdd, onCl
       onSubmit={(event) => {
         event.preventDefault();
         if (!size) return;
-        const called = name.trim() || (preset ? freeName(dungeon, preset.name) : '');
-        onAdd({ beside: level.id, where, level: newLevel(kind, size.width, size.height, called), making: preset && { preset }, way: way || null, pin: pinId, seed: randomSeed() }, preset !== null && filling);
+        const called = name.trim() || (place ? freeName(dungeon, place.name) : '');
+        onAdd({ beside: level.id, where, level: newLevel(kind, size.width, size.height, called), making: place ? { preset: place.preset, settings: place.settings } : null, way: way || null, pin: pinId, seed: randomSeed() }, place && filling ? place.stock : null);
       }}
     >
       <div className="row">
@@ -123,16 +127,12 @@ export function NewLevel({ dungeon, level, where: first, pin: pinId, onAdd, onCl
       </div>
       <div className="row">
         <label htmlFor={`${id}-place`}>Kind of place</label>
-        <select id={`${id}-place`} value={preset?.id ?? DRAWN} onChange={(event) => setPreset(PRESETS.find((each) => each.id === event.target.value) ?? null)}>
-          {PRESETS.map((each) => (
-            <option key={each.id} value={each.id}>
-              {each.name}
-            </option>
-          ))}
+        <select id={`${id}-place`} value={place?.key ?? DRAWN} onChange={(event) => setChosen(event.target.value)}>
+          <PlaceOptions places={places} />
           <option value={DRAWN}>Draw it yourself</option>
         </select>
       </div>
-      {preset && (
+      {place && (
         <label className="check">
           <input type="checkbox" checked={filling} onChange={(event) => setFilling(event.target.checked)} />
           <span>Fill it with encounters, traps and loot</span>
@@ -140,7 +140,7 @@ export function NewLevel({ dungeon, level, where: first, pin: pinId, onAdd, onCl
       )}
       <div className="field">
         <label htmlFor={`${id}-name`}>Name</label>
-        <input id={`${id}-name`} value={name} maxLength={LONGEST.name} placeholder={preset ? freeName(dungeon, preset.name) : 'You can name it later'} onChange={(event) => setName(event.target.value)} />
+        <input id={`${id}-name`} value={name} maxLength={LONGEST.name} placeholder={place ? freeName(dungeon, place.name) : 'You can name it later'} onChange={(event) => setName(event.target.value)} />
       </div>
       <div className="row">
         <label htmlFor={`${id}-kind`}>Grid</label>
@@ -170,7 +170,7 @@ export function NewLevel({ dungeon, level, where: first, pin: pinId, onAdd, onCl
       )}
       <div className="row">
         <button type="submit" className="primary" disabled={!size}>
-          {preset ? '🎲 Generate it' : 'Start drawing it'}
+          {place ? '🎲 Generate it' : 'Start drawing it'}
         </button>
       </div>
     </form>

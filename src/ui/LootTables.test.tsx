@@ -57,7 +57,7 @@ describe('loot tables', () => {
     expect(screen.getByText(/no kind of place here called the sea/)).toBeInTheDocument();
     fireEvent.click(screen.getByLabelText('Forest'));
     fireEvent.click(screen.getByLabelText('Cave'));
-    expect(screen.getByText('Suits a cave and forest')).toBeInTheDocument();
+    expect(screen.getByText('Suits a cave and a forest')).toBeInTheDocument();
     await tables.save();
     expect((await tableShelf.entries()).map(({ data }) => data)).toMatchObject([{ places: ['forest', 'cave'], rows: [{ name: 'Ruby', note: 'p. 3' }, { name: 'Pearl', where: 'the sea' }] }]);
     pick(' \n', 'empty.csv');

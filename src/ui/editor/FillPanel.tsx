@@ -12,7 +12,7 @@ import { canMeet } from '../../engine/stock/rosters';
 import { STOCK_KNOB_NAMES, STOCK_KNOBS, stockSettings, type StockSettings } from '../../engine/stock/settings';
 import { isLoose } from '../../engine/stock/stock';
 import { listed } from '../../kit/icons';
-import { PRESETS } from '../../presets';
+import { aKindOf, PRESETS } from '../../presets';
 import type { Supplies } from '../../rules';
 import { CreatureLists } from '../CreatureLists';
 import { LootTables } from '../LootTables';
@@ -109,11 +109,11 @@ export function FillPanel({ dungeon, level, ready, failed, onRetry, stock, onCha
         <summary>What it’s filled with</summary>
         <div className="side-panel">
           <div className="row">
-            <label htmlFor={`${id}-as`}>Like a</label>
+            <label htmlFor={`${id}-as`}>Like</label>
             <select id={`${id}-as`} value={stock.preset} onChange={(event) => onChange({ preset: event.target.value })}>
               {PRESETS.map((each) => (
                 <option key={each.id} value={each.id}>
-                  {each.name.toLowerCase()}
+                  {aKindOf(each)}
                 </option>
               ))}
             </select>

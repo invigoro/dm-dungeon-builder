@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useRef, useState, type ChangeEvent } from 'react';
 import { download } from '../kit/files';
 import { listed } from '../kit/icons';
-import { entries, exportFile, forget, readExport, rosterShelf, tableShelf, type Entry } from '../kit/library';
+import { entries, exportFile, forget, placeShelf, readExport, rosterShelf, tableShelf, type Entry } from '../kit/library';
 import { dungeonHash } from '../kit/route';
 import { bringIn } from './carrying';
+import { ownPlaces } from './ownPlaces';
 import { rosters } from './rosters';
 import { tables } from './tables';
 
@@ -18,7 +19,7 @@ export function YourDungeons() {
   const [kept, setKept] = useState<Entry[] | null | undefined>(undefined);
   const [forgetting, setForgetting] = useState<string | null>(null);
   const [said, setSaid] = useState('');
-  const mine = tables.use().lists.length + rosters.use().lists.length;
+  const mine = tables.use().lists.length + rosters.use().lists.length + ownPlaces.use().lists.length;
 
   const closed = useRef(false);
   const refresh = useCallback(async () => {
@@ -42,12 +43,12 @@ export function YourDungeons() {
     await refresh();
   }
 
-  /** Everything that's kept here, the game master's lists too, so that one file's enough to move to another browser. */
+  /** Everything that's kept here, the game master's lists and places too, so that one file's enough to move to another browser. */
   async function exportAll() {
-    await Promise.all([tables.save(), rosters.save()]);
+    await Promise.all([tables.save(), rosters.save(), ownPlaces.save()]);
     // They're all read again, as some may have been added since the page last looked, or changed in another tab.
-    const [dungeons, loot, creatures] = await Promise.all([entries().catch(() => kept ?? []), ...[tableShelf, rosterShelf].map((shelf) => shelf.entries().catch(() => []))]);
-    download(`dungeons-${new Date().toISOString().slice(0, 10)}.json`, exportFile(dungeons, loot, creatures));
+    const [dungeons, loot, creatures, places] = await Promise.all([entries().catch(() => kept ?? []), ...[tableShelf, rosterShelf, placeShelf].map((shelf) => shelf.entries().catch(() => []))]);
+    download(`dungeons-${new Date().toISOString().slice(0, 10)}.json`, exportFile(dungeons, loot, creatures, places));
   }
 
   async function upload(event: ChangeEvent<HTMLInputElement>) {
@@ -60,10 +61,10 @@ export function YourDungeons() {
       return;
     }
     try {
-      const { dungeons, tables, rosters, same, unread } = await bringIn(found);
+      const { dungeons, tables, rosters, places, same, unread } = await bringIn(found);
       setSaid(
         [
-          `Added ${listed([some(dungeons, 'dungeon'), ...(tables > 0 ? [some(tables, 'loot table')] : []), ...(rosters > 0 ? [some(rosters, 'creature list')] : [])])}.`,
+          `Added ${listed([some(dungeons, 'dungeon'), ...(tables > 0 ? [some(tables, 'loot table')] : []), ...(rosters > 0 ? [some(rosters, 'creature list')] : []), ...(places > 0 ? [`${some(places, 'place')} of your own`] : [])])}.`,
           same > 0 && `${same === 1 ? '1 was' : `${same} were`} already here, and as new.`,
           unread > 0 && `${some(unread, 'dungeon')} couldn’t be read.`,
         ]
@@ -118,7 +119,7 @@ export function YourDungeons() {
           <input type="file" accept=".json,application/json" className="hidden-file" onChange={upload} />
         </label>
       </div>
-      <p className="hint">They’re kept only in this browser, which could clear them. Export them now and then to keep a copy, or to move them to another browser. Your creatures and loot tables go in the same file, and a dungeon that you export by itself takes the ones it uses with it.</p>
+      <p className="hint">They’re kept only in this browser, which could clear them. Export them now and then to keep a copy, or to move them to another browser. Your creatures, loot tables and places go in the same file, and a dungeon that you export by itself takes the lists it uses with it.</p>
       <p className="said" role="status">
         {said}
       </p>

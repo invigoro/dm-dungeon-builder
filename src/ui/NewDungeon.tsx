@@ -2,7 +2,6 @@ import { useId, useState } from 'react';
 import { LONGEST, newDungeon, SIZES, type Dungeon } from '../engine/dungeon';
 import { generate } from '../engine/generate/generate';
 import { canRoll } from '../engine/loot/tables';
-import type { Preset } from '../engine/generate/settings';
 import type { Party } from '../engine/rules';
 import { canMeet } from '../engine/stock/rosters';
 import { fill } from '../engine/stock/stock';
@@ -12,6 +11,8 @@ import { PRESETS } from '../presets';
 import { supplies } from '../rules';
 import { IconCredit } from './IconCredit';
 import { iconMask } from './IconPicker';
+import { OwnPlaceFields } from './OwnPlaceFields';
+import { usePlaces } from './ownPlaces';
 import { PartyFields } from './PartyFields';
 import { RulesFields, type Game } from './RulesFields';
 import { rosters as rosterStore } from './rosters';
@@ -19,6 +20,7 @@ import { SizePicker, type Size } from './SizePicker';
 import { tables as tableStore } from './tables';
 
 const BY_HAND = 'pencil-ruler';
+const DRAWN = 'drawn';
 const PICTURES = [...PRESETS.map((preset) => preset.icon), BY_HAND];
 
 const KINDS: readonly { kind: GridKind; name: string; says: string }[] = [
@@ -38,8 +40,10 @@ interface NewDungeonProps {
 export function NewDungeon({ game, onGame, party, onParty, onStart }: NewDungeonProps) {
   const id = useId();
   const [title, setTitle] = useState('');
-  /** What to generate, or null to draw it all by hand. */
-  const [preset, setPreset] = useState<Preset | null>(PRESETS[0]);
+  const places = usePlaces();
+  const [chosen, setChosen] = useState(places[0].key);
+  /** What to generate, or nothing to draw it all by hand. */
+  const place = places.find(({ key }) => key === chosen);
   const [kind, setKind] = useState<GridKind>('square');
   const [size, setSize] = useState<Size | null>({ width: SIZES[0].size, height: SIZES[0].size });
   const [filling, setFilling] = useState(true);
@@ -49,12 +53,13 @@ export function NewDungeon({ game, onGame, party, onParty, onStart }: NewDungeon
 
   async function start(size: Size) {
     const dungeon = newDungeon({ title: title.trim(), kind, ...game, party, ...size });
-    if (!preset) return onStart(dungeon);
-    const level = generate({ ...dungeon.levels[0], name: preset.name }, { preset, seed: randomSeed() });
+    if (!place) return onStart(dungeon);
+    const { preset, settings, stock } = place;
+    const level = generate({ ...dungeon.levels[0], name: place.name }, { preset, settings, seed: randomSeed() });
     // If the rules can't be fetched, it opens with nothing in it, and can be filled there.
     const ready = filling ? await supplies(dungeon.rules, dungeon.money).catch(() => null) : null;
-    const contents = ready?.contents[preset.id];
-    const filled = ready && contents ? fill(level, { preset: preset.id, contents, rules: ready.rules, party, tables, rosters, kinds: PRESETS, settings: {}, seed: randomSeed() }) : level;
+    const contents = ready?.contents[stock.preset];
+    const filled = ready && contents ? fill(level, { ...stock, contents, rules: ready.rules, party, tables, rosters, kinds: PRESETS, seed: randomSeed() }) : level;
     onStart({ ...dungeon, levels: [filled] });
   }
 
@@ -68,15 +73,16 @@ export function NewDungeon({ game, onGame, party, onParty, onStart }: NewDungeon
     >
       <h2>New dungeon</h2>
       <div className="places" role="radiogroup" aria-label="Kind of place">
-        {[...PRESETS, null].map((each) => (
-          <label key={each?.id ?? 'blank'} className="place">
-            <input type="radio" name={`${id}-place`} checked={preset === each} onChange={() => setPreset(each)} />
-            <span className="icon-thumb" aria-hidden="true" style={iconMask(each?.icon ?? BY_HAND)} />
+        {[...places, null].map((each) => (
+          <label key={each?.key ?? DRAWN} className="place">
+            <input type="radio" name={`${id}-place`} checked={place === (each ?? undefined)} onChange={() => setChosen(each?.key ?? DRAWN)} />
+            <span className="icon-thumb" aria-hidden="true" style={iconMask(each?.preset.icon ?? BY_HAND)} />
             <strong>{each?.name ?? 'Draw it yourself'}</strong>
             <span className="hint">{each?.says ?? 'an empty level to dig out by hand'}</span>
           </label>
         ))}
       </div>
+      {place?.own && <OwnPlaceFields key={place.key} own={place.own} onRemoved={() => setChosen(places[0].key)} />}
       <div className="field">
         <label htmlFor={`${id}-title`}>Title</label>
         <input id={`${id}-title`} value={title} maxLength={LONGEST.title} placeholder="You can name it later" onChange={(event) => setTitle(event.target.value)} />
@@ -92,7 +98,7 @@ export function NewDungeon({ game, onGame, party, onParty, onStart }: NewDungeon
         ))}
       </div>
       <div className="row party">
-        {preset && (
+        {place && (
           <label className="check">
             <input type="checkbox" checked={filling} onChange={(event) => setFilling(event.target.checked)} />
             <span>
@@ -102,7 +108,7 @@ export function NewDungeon({ game, onGame, party, onParty, onStart }: NewDungeon
         )}
         {!isOther && (
           <>
-            <span>{preset ? 'for' : 'For'}</span>
+            <span>{place ? 'for' : 'For'}</span>
             <PartyFields party={party} onChange={onParty} />
           </>
         )}
@@ -111,12 +117,12 @@ export function NewDungeon({ game, onGame, party, onParty, onStart }: NewDungeon
       {isOther && (
         <p className="hint">
           Its creatures and loot come only from your own lists, further down this page.
-          {preset && filling && !(rosters.some((roster) => roster.mixed && canMeet(roster)) && tables.some((table) => table.mixed && canRoll(table))) && ' Until there are some of each, their places are left for you to fill in.'}
+          {place && filling && !(rosters.some((roster) => roster.mixed && canMeet(roster)) && tables.some((table) => table.mixed && canRoll(table))) && ' Until there are some of each, their places are left for you to fill in.'}
         </p>
       )}
       <SizePicker cells={kind === 'hex' ? 'hexes' : 'squares'} onPick={setSize}>
         <button type="submit" className="primary" disabled={!size}>
-          {preset ? 'Generate' : 'Start drawing'}
+          {place ? 'Generate' : 'Start drawing'}
         </button>
       </SizePicker>
       <p className="hint">You can change or reroll any of it later, and its size, but not swap between squares and hexes. More levels can go above and below it.</p>

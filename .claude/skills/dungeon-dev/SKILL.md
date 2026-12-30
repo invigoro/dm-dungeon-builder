@@ -83,6 +83,9 @@ docs/PLAN.md has the full layout, and marks what exists. The rules behind it:
   no one dungeon, so they're outside the engine's edits and undo. `src/ui/rosters.ts` and `tables.ts`
   keep them, both made by `lists.ts`, and nothing else writes them. Which of them a dungeon uses is the
   dungeon's (`lists` and `own`), so undo does cover that.
+- **The game master's own places** (`engine/ownPlaces.ts`) are kept in the same way, by `src/ui/ownPlaces.ts`.
+  Each is a preset with changed settings and a name. A level stores the preset and the settings, never the
+  place, so that it opens anywhere. `usePlaces()` gives the site's places and theirs together.
 - **Pins** (`engine/pins.ts`): what each kind has is in `BLANK`, and lists' lines in `ROWS`. The reader,
   search and copying all work from those, so a new field needs only a place there, a limit in `LIMITS`
   if it's long, and a box in `PinPanel.tsx`. A field that holds a link goes in `LINKS`, or an unsafe one
